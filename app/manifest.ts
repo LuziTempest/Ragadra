@@ -1,8 +1,17 @@
 import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Hidup Sehat", short_name: "Hidup Sehat", start_url: "/", display: "standalone", lang: "id",
+    id: "/", name: "Ragadra", short_name: "Ragadra", description: "Latihan harian sebagai quest.",
+    start_url: "/", scope: "/", display: "standalone", orientation: "any", lang: "id",
     background_color: "#1a0f0a", theme_color: "#1a0f0a",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }, { src: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+    icons: [
+      { src: "/ikon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/ikon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/ikon-penuh-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+    shortcuts: [
+      { name: "Dasbor", url: "/progres" },
+      { name: "Hadiah", url: "/hadiah" },
+    ],
   };
 }

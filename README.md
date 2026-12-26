@@ -1,4 +1,4 @@
-# Hidup Sehat
+# Ragadra
 
 Latihan harian sebagai petualangan RPG: setiap latihan adalah quest, target naik mengikuti progresmu. Dibuat dengan Next.js dan tersambung dua arah ke Google Sheets.
 
@@ -17,7 +17,7 @@ Buka http://localhost:3000.
 
 ## 2. Siapkan Google Sheets
 
-1. Buka https://sheets.new dan beri nama, misalnya "Hidup Sehat".
+1. Buka https://sheets.new dan beri nama, misalnya "Ragadra".
 2. Pilih **Ekstensi > Apps Script**. Hapus isi yang ada, lalu tempel seluruh isi `google-sheets/Code.gs`. Simpan.
 3. Di bagian atas, pilih fungsi **siapkan**, lalu klik **Jalankan**. Google meminta izin untuk skripmu sendiri: pilih akunmu. Kalau muncul "Google belum memverifikasi aplikasi ini", klik **Lanjutan**, lalu lanjutkan ke proyekmu.
 4. Di log eksekusi muncul **SHEETS_SECRET**. Salin kodenya.
@@ -46,7 +46,16 @@ Setelah itu buka **Settings > Environment Variables** di proyek Vercel dan isi:
 | `SHEETS_SECRET` | Kode dari langkah 2.4 |
 | `APP_PIN` | Kata sandi pilihanmu, minimal 8 karakter |
 
-Lalu deploy ulang (`npx vercel --prod`, atau tombol **Redeploy**). Buka alamatnya, masukkan kata sandi, selesai. Di HP, pilih **Tambahkan ke layar utama** supaya terbuka seperti aplikasi.
+Lalu deploy ulang (`npx vercel --prod`, atau tombol **Redeploy**). Buka alamatnya, masukkan kata sandi, selesai. 
+
+## Pasang di HP
+
+Buka alamat `.vercel.app`-mu di HP, lalu:
+
+- Android (Chrome): Atur > **Pasang Ragadra**, atau menu titik tiga > **Tambahkan ke layar utama** > **Instal**
+- iPhone (Safari): tombol Bagikan > **Tambahkan ke Layar Utama**
+
+Setelah dibuka sekali dengan internet, aplikasi bisa dibuka dan dicentang tanpa internet. Perubahannya dikirim ke spreadsheet saat online lagi.
 
 ## Menyesuaikan latihan
 

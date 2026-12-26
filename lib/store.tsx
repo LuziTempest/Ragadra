@@ -119,11 +119,13 @@ function useIsi() {
       setToday(iso(new Date()));
       if (koneksi.mode === "sheets") void sinkron();
     };
+    // Dibuka tanpa internet: periksa lagi sambungan spreadsheet begitu online.
+    const daring = () => { if (koneksi.mode === "lokal") void cekKoneksi(); else f(); };
     document.addEventListener("visibilitychange", f);
-    window.addEventListener("online", f);
+    window.addEventListener("online", daring);
     const t = setInterval(f, 60_000);
-    return () => { document.removeEventListener("visibilitychange", f); window.removeEventListener("online", f); clearInterval(t); };
-  }, [koneksi.mode, sinkron]);
+    return () => { document.removeEventListener("visibilitychange", f); window.removeEventListener("online", daring); clearInterval(t); };
+  }, [koneksi.mode, sinkron, cekKoneksi]);
 
   const simpan = useCallback((l: Log) => {
     const at = Date.now();

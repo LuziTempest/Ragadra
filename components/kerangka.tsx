@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Rpg, type NamaIkon } from "./ikon";
 import { Saklar } from "./kecil";
 import { PetaQuest } from "./lintasan";
+import { DaftarLuring } from "./pasang";
 import { Kabar, KartuHero } from "./petualang";
 import { JADWAL_AWAL } from "@/lib/program";
 import { HADIAH_AWAL, PAHLAWAN, type Pahlawan } from "@/lib/rpg";
@@ -24,12 +25,12 @@ const MENU: { href: string; nama: string; ikon: NamaIkon }[] = [
 
 export function Kerangka({ children }: { children: React.ReactNode }) {
   const { gerak } = useTampilan();
-  return <MotionConfig reducedMotion={gerak === "diam" ? "always" : "user"}><Penyedia><Gerbang>{children}</Gerbang></Penyedia></MotionConfig>;
+  return <MotionConfig reducedMotion={gerak === "diam" ? "always" : "user"}><DaftarLuring /><Penyedia><Gerbang>{children}</Gerbang></Penyedia></MotionConfig>;
 }
 
 function Merek() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <div className="merek"><img src="/icon.svg" alt="" width={34} height={34} />Hidup Sehat</div>;
+  return <div className="merek"><img src="/icon.svg" alt="" width={34} height={34} />Ragadra</div>;
 }
 
 function Gerbang({ children }: { children: React.ReactNode }) {

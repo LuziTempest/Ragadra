@@ -3,6 +3,7 @@ import { CircleCheck, Download, HardDrive, LogOut, RotateCcw, TriangleAlert, Upl
 import { useRef, useState } from "react";
 import { Bagian, Spanduk } from "@/components/bagian";
 import { PilihHero, TITIK } from "@/components/kerangka";
+import { PasangAplikasi } from "@/components/pasang";
 import { Saklar } from "@/components/kecil";
 import { IsiProgram } from "@/components/penyunting";
 import { HARI, cekJadwal, iso } from "@/lib/engine";
@@ -63,7 +64,7 @@ export default function Pengaturan() {
 
   const csv = () => {
     const b = Object.values(logs).sort((a, z) => (a.date < z.date ? -1 : 1)).flatMap((l) => l.items.map((i) => [l.date, JENIS[l.type].nama, i.label, i.target, i.done ? "Selesai" : "Belum", i.lv === null ? "" : i.lv + 1, i.mnt, l.rasa ?? "", l.catatan]));
-    unduh(`hidup-sehat-${iso(new Date())}.csv`, "\ufeff" + [["Tanggal", "Jenis", "Latihan", "Target", "Status", "Tingkat", "Menit aerobik", "Rasa", "Catatan"], ...b].map((r) => r.map(sel).join(";")).join("\r\n"), "text/csv");
+    unduh(`ragadra-${iso(new Date())}.csv`, "\ufeff" + [["Tanggal", "Jenis", "Latihan", "Target", "Status", "Tingkat", "Menit aerobik", "Rasa", "Catatan"], ...b].map((r) => r.map(sel).join(";")).join("\r\n"), "text/csv");
   };
 
   return (
@@ -82,6 +83,7 @@ export default function Pengaturan() {
           <Saklar on={s.palang} ubah={(v) => aksi.atur({ palang: v })} judul="Punya palang pull-up" ket="Mengganti latihan tarik di hari kalistenik." />
           <Saklar on={s.kebiasaan} ubah={(v) => aksi.atur({ kebiasaan: v })} judul="Kebiasaan sehat" ket="Tidur, sayur dan buah, minum air di daftar harian." />
         </Bagian>
+        <PasangAplikasi />
         <Bagian judul="Google Sheets" ikon="gulungan" nada="hijau" urut={5}>
           {koneksi.mode === "sheets" ? (
             <>
@@ -118,7 +120,7 @@ export default function Pengaturan() {
         <Bagian judul="Cadangan" ikon="petiKunci" nada="hijau" urut={6}>
           <div className="baris">
             <button className="btn" onClick={csv}><Download size={18} aria-hidden />Unduh CSV untuk Excel</button>
-            <button className="btn" onClick={() => unduh(`cadangan-hidup-sehat-${iso(new Date())}.json`, JSON.stringify({ settings: s, logs }, null, 1), "application/json")}><Download size={18} aria-hidden />Unduh cadangan</button>
+            <button className="btn" onClick={() => unduh(`cadangan-ragadra-${iso(new Date())}.json`, JSON.stringify({ settings: s, logs }, null, 1), "application/json")}><Download size={18} aria-hidden />Unduh cadangan</button>
             <button className="btn" onClick={() => file.current?.click()}><Upload size={18} aria-hidden />Pulihkan cadangan</button>
             <input ref={file} type="file" accept="application/json" hidden aria-label="File cadangan" onChange={async (e) => {
               const f = e.target.files?.[0];
@@ -126,7 +128,7 @@ export default function Pengaturan() {
               if (!f) return;
               let ok = false;
               try { ok = aksi.pulihkan(JSON.parse(await f.text())); } catch { /* bukan JSON */ }
-              setPesan(ok ? "Cadangan dipulihkan." : "File ini bukan cadangan Hidup Sehat. Pilih file yang diunduh dari tombol Unduh cadangan.");
+              setPesan(ok ? "Cadangan dipulihkan." : "File ini bukan cadangan Ragadra. Pilih file yang diunduh dari tombol Unduh cadangan.");
             }} />
           </div>
           <p role="status">{pesan}</p>

@@ -9,10 +9,10 @@ import { SKRIP_AWAL } from "@/lib/tampilan-awal";
 import { Kerangka } from "@/components/kerangka";
 
 export const metadata: Metadata = {
-  title: "Hidup Sehat",
+  title: "Ragadra",
   description: "Latihan harian sebagai quest: kumpulkan XP, kalahkan monster, tukar emas dengan hadiah.",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "Hidup Sehat", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Ragadra", statusBarStyle: "default" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1a0f0a" };
 
