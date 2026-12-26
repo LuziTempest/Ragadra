@@ -209,6 +209,13 @@ export function pace(it: Item) {
   return d ? `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")} per km` : "";
 }
 
+/** Tanggal tercatat paling awal, tanpa mengurutkan seluruh riwayat. */
+export function hariPertama(logs: Logs): string | undefined {
+  let a: string | undefined;
+  for (const d in logs) if (a === undefined || d < a) a = d;
+  return a;
+}
+
 /* ---------- Status dan statistik ---------- */
 export type Status = "capai" | "sebagian" | "istirahat" | "netral" | "lewat" | "nanti" | "luar";
 
@@ -232,7 +239,7 @@ export function status(s: Settings, logs: Logs, date: string, today: string): St
 
 /** Rentetan bertahan kalau bolong satu hari, dan mulai lagi setelah dua hari bolong beruntun. */
 export function rentetan(s: Settings, logs: Logs, today: string) {
-  const awal = Object.keys(logs).sort()[0] ?? today;
+  const awal = hariPertama(logs) ?? today;
   let kini = 0, terbaik = 0, bolong = 0;
   for (let d = awal < s.startDate ? awal : s.startDate; d <= today; d = addDays(d, 1)) {
     const st = status(s, logs, d, today);
@@ -270,6 +277,19 @@ export const riwayat = (logs: Logs, id: string) =>
     const it = logs[d].items.find((i) => i.id === id && i.done && i.lv !== null);
     return it ? [{ date: d, lv: it.lv as number, label: it.label, target: it.target }] : [];
   });
+
+/** Sama seperti riwayat, untuk semua latihan sekaligus dalam satu kali baca. */
+export function riwayatSemua(logs: Logs) {
+  const r: Record<string, ReturnType<typeof riwayat>> = {};
+  for (const d of Object.keys(logs).sort()) {
+    const sudah = new Set<string>();
+    for (const it of logs[d].items) if (it.done && it.lv !== null && !sudah.has(it.id)) {
+      sudah.add(it.id);
+      (r[it.id] ??= []).push({ date: d, lv: it.lv, label: it.label, target: it.target });
+    }
+  }
+  return r;
+}
 
 /** Hari istirahat berikutnya di minggu yang sama yang aman ditukar dengan hari ini. */
 export function bisaTukar(s: Settings, logs: Logs, date: string): string | null {

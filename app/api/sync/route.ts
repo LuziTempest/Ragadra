@@ -19,6 +19,7 @@ export async function POST(req: Request) {
     uid: akun.id, kv: akun.kv,
     days: (Array.isArray(b.days) ? b.days : []).slice(0, 1000).map(bersihLog).filter(ada),
     plan: bersihLog(b.plan),
+    sidik: b.sidik && typeof b.sidik === "object" ? Object.fromEntries(Object.entries(b.sidik).filter(([k, v]) => /^\d{4}-\d\d$/.test(k) && typeof v === "string").map(([k, v]) => [k, String(v).slice(0, 40)])) : null,
     settings: bersihSettings(b.settings),
     rpg: b.rpg && typeof b.rpg === "object"
       ? { level: Number(b.rpg.level) || 1, gelar: String(b.rpg.gelar ?? "").slice(0, 40), xp: Number(b.rpg.xp) || 0, emas: Number(b.rpg.emas) || 0, bos: String(b.rpg.bos ?? "").slice(0, 60) }
@@ -31,5 +32,5 @@ export async function POST(req: Request) {
   // PIN sudah diganti atau akun dinonaktifkan.
   if (kode === "akses") return Response.json({ error: "Sesi berakhir. Masuk lagi dengan PIN-mu." }, { status: 401 });
   if (!j) return Response.json({ error }, { status: 502 });
-  return Response.json({ days: (j.days ?? []).map(bersihLog).filter(ada), settings: bersihSettings(j.settings), usang: !(j.versi >= 3) });
+  return Response.json({ days: (j.days ?? []).map(bersihLog).filter(ada), settings: bersihSettings(j.settings), sidik: j.sidik, usang: !(j.versi >= 3) });
 }

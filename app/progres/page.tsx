@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { CatatAktivitas } from "@/components/aktivitas";
 import { Bagian, Spanduk } from "@/components/bagian";
 import { BatangHari, Donat, GarisXP, HariPerMinggu, MenitAerobik, PetaHari, Radar, Tabel, Tangga } from "@/components/grafik";
-import { TARGET_WHO, bacaKm, bacaMenit, daftarMinggu, itemTambahan, latihan, pace, rentetan, riwayat, semuaId, status, tanggal } from "@/lib/engine";
+import { TARGET_WHO, bacaKm, bacaMenit, daftarMinggu, itemTambahan, latihan, pace, riwayatSemua, semuaId, status, tanggal } from "@/lib/engine";
 import { atribut, pembagian, perHari, xpMingguan } from "@/lib/dasbor";
 import { useApp } from "@/lib/store";
 import type { Item } from "@/lib/types";
@@ -16,11 +16,13 @@ export default function Progres() {
   const { settings: s, logs, today, rpg } = useApp();
   const [id, setId] = useState<string | null>(null);
   const mg = useMemo(() => daftarMinggu(s, logs, today, 12), [s, logs, today]);
-  const r = useMemo(() => rentetan(s, logs, today), [s, logs, today]);
-  const st = Object.keys(logs).map((d) => status(s, logs, d, today));
+  const r = rpg.rentet;
+  const st = useMemo(() => Object.keys(logs).map((d) => status(s, logs, d, today)), [s, logs, today]);
   // Latihan yang diganti targetnya digambar mulai dari penggantian itu.
-  const jejak = (i: string) => riwayat(logs, i).filter((t) => t.date >= (s.khusus[i]?.sejak ?? ""));
-  const ada = semuaId(s).map((i) => latihan(s, i)!).filter((l) => l.tangga.length > 1 && jejak(l.id).length);
+  const { ada, jejak } = useMemo(() => {
+    const semua = riwayatSemua(logs), jejak = (i: string) => (semua[i] ?? []).filter((t) => t.date >= (s.khusus[i]?.sejak ?? ""));
+    return { jejak, ada: semuaId(s).map((i) => latihan(s, i)!).filter((l) => l.tangga.length > 1 && jejak(l.id).length) };
+  }, [s, logs]);
   const pilih = ada.some((l) => l.id === id) ? (id as string) : ada[0]?.id;
   const titik = pilih ? jejak(pilih) : [];
   const [catat, setCatat] = useState<{ date: string; item?: Item } | null>(null), [semua, setSemua] = useState(false);
@@ -30,7 +32,7 @@ export default function Progres() {
   const kini = mg[mg.length - 1], kurang = TARGET_WHO - kini.menit;
 
   const xp = useMemo(() => xpMingguan(s, logs, today, mg), [s, logs, today, mg]);
-  const bagi = pembagian(s, logs, today), atr = atribut(s, logs, today), hr = perHari(s, logs, today);
+  const { bagi, atr, hr } = useMemo(() => ({ bagi: pembagian(s, logs, today), atr: atribut(s, logs, today), hr: perHari(s, logs, today) }), [s, logs, today]);
   const kosong = !Object.values(logs).some((l) => l.items.some((i) => i.done));
   const kpi: { ikon: NamaIkon; nama: string; nilai: string; ket: string }[] = [
     { ikon: "mahkota", nama: "Level", nilai: String(rpg.level), ket: rpg.gelar },
@@ -59,7 +61,7 @@ export default function Progres() {
         <Bagian judul="Jejak harian" ikon="kompas" nada="emas">
           <PetaHari s={s} logs={logs} today={today} />
           <p className="legenda"><span><i style={{ background: "var(--h3)" }} />Latihan tercapai</span><span><i style={{ background: "var(--h2)" }} />Sebagian</span><span><i style={{ background: "var(--ungu)" }} />Istirahat</span><span><i style={{ boxShadow: "inset 0 0 0 2px var(--miss)" }} />Terlewat</span></p>
-          <Tabel kepala={["Tanggal", "Status"]} baris={Object.keys(logs).sort().reverse().map((d) => [tanggal(d, { weekday: "long", day: "numeric", month: "long" }), { capai: "Latihan tercapai", sebagian: "Sebagian", istirahat: "Istirahat", netral: "Istirahat, tidak dihitung", lewat: "Terlewat", nanti: "Belum", luar: "" }[status(s, logs, d, today)]])} />
+          <Tabel kepala={["Tanggal", "Status"]} baris={() => Object.keys(logs).sort().reverse().map((d) => [tanggal(d, { weekday: "long", day: "numeric", month: "long" }), { capai: "Latihan tercapai", sebagian: "Sebagian", istirahat: "Istirahat", netral: "Istirahat, tidak dihitung", lewat: "Terlewat", nanti: "Belum", luar: "" }[status(s, logs, d, today)]])} />
         </Bagian>
         <Bagian judul="Hari yang dihitung" ikon="kastil" nada="ungu">
           <p className="legenda"><span><i style={{ background: "var(--emas)" }} />Latihan</span><span><i style={{ background: "var(--ungu)" }} />Istirahat, maksimal 3</span></p>

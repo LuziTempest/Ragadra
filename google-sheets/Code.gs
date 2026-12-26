@@ -106,18 +106,26 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return json_({ ok: false, error: 'sibuk' });
   try {
+    BACAAN = {};
     if (b.aksi) return json_(akun_(b));
     var ss = b.uid && b.uid !== 'pemilik' ? milik_(b) : SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return json_({ ok: false, error: 'akses' });
     if (!ss.getSheetByName(HARIAN) || !ss.getSheetByName(DASBOR)) siapkanDi_(ss);
     var days = b.days || [];
     if (days.length || b.plan) simpan_(ss, days, b.plan);
-    if (b.week) jadwal_(ss, b.week);
+    if (b.week) kalauBerubah_(ss, 'jadwal', b.week, function () { jadwal_(ss, b.week); });
     if (b.settings) setelan_(ss, b.settings);
     if (days.length) rekap_(ss);
-    if (b.rpg) rpg_(ss, b.rpg);
+    if (b.rpg) kalauBerubah_(ss, 'rpg', b.rpg, function () { rpg_(ss, b.rpg); });
     SpreadsheetApp.flush();
-    return json_({ ok: true, versi: VERSI, days: ambil_(ss), settings: setelan_(ss) });
+    // Hanya bulan yang berbeda dari milik aplikasi yang dikirim balik.
+    var bulan = {}, sidik = {}, punya = b.sidik || {}, kirim = [];
+    ambil_(ss).forEach(function (d) { var m = d.date.slice(0, 7); (bulan[m] = bulan[m] || []).push(d); });
+    Object.keys(bulan).forEach(function (m) {
+      sidik[m] = sidik_(JSON.stringify(bulan[m]));
+      if (sidik[m] !== punya[m]) kirim = kirim.concat(bulan[m]);
+    });
+    return json_({ ok: true, versi: VERSI, days: kirim, sidik: sidik, settings: setelan_(ss) });
   } catch (x) {
     return json_({ ok: false, error: 'skrip', detail: String(x && x.message || x) });
   } finally {
@@ -264,6 +272,43 @@ function isi_(s, kolom) {
   return n > 0 ? s.getRange(2, 1, n, kolom.length).getValues() : [];
 }
 
+/** Dua lembar terbesar cukup dibaca sekali per permintaan, kecuali isinya baru saja ditulis. */
+var BACAAN = {};
+function isiSekali_(s, kolom) {
+  var k = s.getName();
+  return BACAAN[k] || (BACAAN[k] = isi_(s, kolom));
+}
+
+/** Menulis baris satu hari di tempatnya. false = barisnya belum ada atau jumlahnya berubah. */
+function timpa_(s, isi, kolomKunci, tanggal, rows) {
+  var awal = -1, n = 0;
+  for (var i = 0; i < isi.length; i++) {
+    if (String(isi[i][kolomKunci]).slice(0, 10) !== tanggal) continue;
+    if (awal < 0) awal = i;
+    if (i !== awal + n) return false;
+    n++;
+  }
+  if (!n || n !== rows.length) return false;
+  var sama = rows.every(function (r, a) {
+    return r.every(function (v, b) { return String(v).replace(/^'/, '') === String(isi[awal + a][b]).replace(/^'/, ''); });
+  });
+  if (!sama) {
+    s.getRange(awal + 2, 1, n, rows[0].length).setValues(rows);
+    delete BACAAN[s.getName()];
+  }
+  return true;
+}
+
+function sidik_(teks) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, teks, Utilities.Charset.UTF_8)); }
+
+/** Menjalankan f hanya kalau datanya berbeda dari yang terakhir ditulis. */
+function kalauBerubah_(ss, nama, data, f) {
+  var c = CacheService.getScriptCache(), k = nama + ':' + ss.getId(), v = sidik_(JSON.stringify(data));
+  if (c.get(k) === v) return;
+  f();
+  c.put(k, v, 21600);
+}
+
 function centang_(h, baris, n) {
   h.getRange(baris, 1, n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
 }
@@ -307,7 +352,7 @@ function barisRingkasan_(d) {
 
 function simpan_(ss, days, plan) {
   var h = ss.getSheetByName(HARIAN), r = ss.getSheetByName(RINGKASAN);
-  var hv = isi_(h, KOLOM_HARIAN), rv = isi_(r, KOLOM_RINGKASAN);
+  var hv = isiSekali_(h, KOLOM_HARIAN), rv = isiSekali_(r, KOLOM_RINGKASAN);
   var kh = KOLOM_HARIAN.length - 1, kr = KOLOM_RINGKASAN.length - 1;
   var tulis = days.slice();
 
@@ -317,8 +362,29 @@ function simpan_(ss, days, plan) {
       hv.some(function (x) { return String(x[kh]).slice(0, 10) === plan.date && x[0] === true; });
     if (!disentuh) tulis.push(plan);
   }
-  if (!tulis.length) return;
+  // Hari yang barisnya sudah ada cukup ditimpa di tempat. Sisanya menyusun ulang lembar.
+  if (tulis.length <= 20) {
+    tulis = tulis.filter(function (d) { return !timpa_(h, hv, kh, d.date, barisHarian_(d)); });
+    days = days.filter(function (d) { return !timpa_(r, rv, kr, d.date, [barisRingkasan_(d)]); });
+  }
+  if (tulis.length) {
+    hv = isiSekali_(h, KOLOM_HARIAN);
+    susunHarian_(h, hv, kh, tulis);
+  }
 
+  if (days.length) {
+    rv = isiSekali_(r, KOLOM_RINGKASAN);
+    var g = {};
+    days.forEach(function (d) { g[d.date] = true; });
+    var rb = rv.filter(function (x) { return x[kr] && !g[String(x[kr]).slice(0, 10)]; }).map(function (x) {
+      return x.map(function (v, i) { return i === 7 || i === 8 ? teks_(v) : v; });
+    }).concat(days.map(barisRingkasan_));
+    rb.sort(function (a, b) { return String(a[kr]) < String(b[kr]) ? 1 : -1; });
+    tulisSemua_(r, rb, rv.length);
+  }
+}
+
+function susunHarian_(h, hv, kh, tulis) {
   var ganti = {};
   tulis.forEach(function (d) { ganti[d.date] = true; });
   var baru = hv.filter(function (x) { return x[kh] && !ganti[String(x[kh]).slice(0, 10)]; }).map(function (x) {
@@ -330,19 +396,10 @@ function simpan_(ss, days, plan) {
     .sort(function (a, b) { return a.t < b.t ? 1 : a.t > b.t ? -1 : a.i - b.i; }).map(function (o) { return o.x; });
   tulisSemua_(h, baru, hv.length);
   centang_(h, 2, baru.length);
-
-  if (days.length) {
-    var g = {};
-    days.forEach(function (d) { g[d.date] = true; });
-    var rb = rv.filter(function (x) { return x[kr] && !g[String(x[kr]).slice(0, 10)]; }).map(function (x) {
-      return x.map(function (v, i) { return i === 7 || i === 8 ? teks_(v) : v; });
-    }).concat(days.map(barisRingkasan_));
-    rb.sort(function (a, b) { return String(a[kr]) < String(b[kr]) ? 1 : -1; });
-    tulisSemua_(r, rb, rv.length);
-  }
 }
 
 function tulisSemua_(s, rows, lama) {
+  delete BACAAN[s.getName()];
   // Lembar baru hanya 1.000 baris. Tambah sendiri sebelum penuh.
   var kurang = rows.length + 1 - s.getMaxRows();
   if (kurang > 0) s.insertRowsAfter(s.getMaxRows(), kurang + 500);
@@ -370,13 +427,13 @@ function setelan_(ss, baru) {
 
 function ambil_(ss) {
   var kr = KOLOM_RINGKASAN.length - 1, kh = KOLOM_HARIAN.length - 1, hari = {};
-  isi_(ss.getSheetByName(HARIAN), KOLOM_HARIAN).forEach(function (x) {
+  isiSekali_(ss.getSheetByName(HARIAN), KOLOM_HARIAN).forEach(function (x) {
     var k = String(x[kh]).split('#');
     if (k.length < 3) return;
     var d = hari[k[0]] || (hari[k[0]] = { date: k[0], type: k[2], items: [], rasa: null, alasan: '', catatan: '', updatedAt: 0, saved: false });
     d.items.push({ id: k[1], label: String(x[1]), target: String(x[2]), done: x[0] === true, lv: x[5] === '' ? null : Number(x[5]) - 1, mnt: Number(x[6]) || 0 });
   });
-  isi_(ss.getSheetByName(RINGKASAN), KOLOM_RINGKASAN).forEach(function (x) {
+  isiSekali_(ss.getSheetByName(RINGKASAN), KOLOM_RINGKASAN).forEach(function (x) {
     var d = hari[String(x[kr]).slice(0, 10)];
     if (!d) return;
     d.rasa = x[6] || null; d.alasan = String(x[7]); d.catatan = String(x[8]); d.updatedAt = Number(x[10]) || 0; d.saved = true;
@@ -389,6 +446,7 @@ function ambil_(ss) {
 /** Mencentang langsung di spreadsheet ikut memperbarui ringkasan, dasbor, dan aplikasi web. */
 function onEdit(e) {
   if (!e || !e.range) return;
+  BACAAN = {};
   var s = e.range.getSheet();
   if (s.getName() !== HARIAN || e.range.getColumn() > 1 || e.range.getLastRow() < 2) return;
   var ss = s.getParent(), dari = Math.max(2, e.range.getRow());
@@ -428,7 +486,7 @@ function rpg_(ss, r) {
 /** Tabel mingguan yang menjadi sumber grafik. Istirahat dihitung paling banyak 3 hari per minggu. */
 function rekap_(ss) {
   var d = ss.getSheetByName(DASBOR), w = {}, latihan = 0, istirahat = 0;
-  isi_(ss.getSheetByName(RINGKASAN), KOLOM_RINGKASAN).forEach(function (x) {
+  isiSekali_(ss.getSheetByName(RINGKASAN), KOLOM_RINGKASAN).forEach(function (x) {
     if (!x[11]) return;
     var m = senin_(String(x[11]).slice(0, 10)), a = w[m] || (w[m] = [0, 0, 0]);
     if (x[5] === 'Latihan') { a[0]++; latihan++; }

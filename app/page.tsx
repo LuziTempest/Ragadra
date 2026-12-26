@@ -10,7 +10,7 @@ import { PetaQuest } from "@/components/lintasan";
 import { KartuBos } from "@/components/petualang";
 import { UbahHari } from "@/components/penyunting";
 import { Timer } from "@/components/timer";
-import { AMBANG, HARI, MENIT_TAMBAHAN, addDays, bisaTukar, caraLatihan, dow, durasi, hari, itemKebiasaan, itemLatihan, itemTambahan, latihan as definisi, menitTambahan, mingguKe, mingguRingan, minggu, pace, persen, rentetan, segmen, senin, status, tanggal, teksTarget, type Status } from "@/lib/engine";
+import { AMBANG, HARI, MENIT_TAMBAHAN, addDays, bisaTukar, caraLatihan, dow, durasi, hari, itemKebiasaan, itemLatihan, itemTambahan, jenisHari, latihan as definisi, menitTambahan, mingguKe, mingguRingan, minggu, pace, persen, segmen, senin, status, tanggal, teksTarget, type Status } from "@/lib/engine";
 import { JENIS } from "@/lib/program";
 import { KISAH, XP, bosMinggu, hadiahHari, ikonItem, xpItem } from "@/lib/rpg";
 import { useApp } from "@/lib/store";
@@ -24,7 +24,7 @@ const RASA: { id: Rasa; nama: string; ket: string }[] = [
 ];
 
 export default function HariIni() {
-  const { settings: s, logs, today, aksi } = useApp();
+  const { settings: s, logs, today, aksi, rpg } = useApp();
   const [pilih, setPilih] = useState<string | null>(null);
   const date = pilih ?? today;
   const [rinci, setRinci] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export default function HariIni() {
   const rest = log.type === "istirahat", ringan = mingguRingan(s, date);
   const kisah = KISAH[log.type], bos = bosMinggu(s, logs, senin(date), today), dapat = hadiahHari(s, logs, date, today);
   const pekan = Array.from({ length: 7 }, (_, i) => addDays(senin(date), i));
-  const r = rentetan(s, logs, today), m = minggu(s, logs, senin(today), today);
+  const r = rpg.rentet, m = minggu(s, logs, senin(today), today);
   const mnt = durasi(s, log);
 
   // Rayakan hanya saat centang terakhir baru saja terjadi di hari yang sama.
@@ -73,11 +73,11 @@ export default function HariIni() {
       </div>
       <div className="pekan" role="group" aria-label="Pilih hari">
         {pekan.map((d) => {
-          const st = status(s, logs, d, today), ik = KISAH[hari(s, logs, d).type].ikon;
+          const st = status(s, logs, d, today), jenis = jenisHari(s, logs, d);
           return (
             <button key={d} className={d === today ? "ini" : ""} aria-pressed={d === date} onClick={() => setPilih(d === today ? null : d)}
-              aria-label={`${HARI[dow(d)]}, ${JENIS[hari(s, logs, d).type].nama}, ${KET[st]}`}>
-              <span className={`tanda ${st}`}><Rpg n={ik} size={17} /></span>
+              aria-label={`${HARI[dow(d)]}, ${JENIS[jenis].nama}, ${KET[st]}`}>
+              <span className={`tanda ${st}`}><Rpg n={KISAH[jenis].ikon} size={17} /></span>
               {HARI[dow(d)].slice(0, 3)}
             </button>
           );
@@ -212,7 +212,7 @@ function Istirahat({ date, tutup }: { date: string; tutup: () => void }) {
   const [alasan, setAlasan] = useState("Capek");
   const tukar = date === today && alasan !== "Sakit" ? bisaTukar(s, logs, date) : null;
   const terpakai = minggu(s, logs, senin(date), today).istirahat;
-  const jenis = JENIS[hari(s, logs, date).type].nama.toLowerCase();
+  const jenis = JENIS[jenisHari(s, logs, date)].nama.toLowerCase();
   const jadi = (d: string | null) => { aksi.istirahat(date, alasan, d); tutup(); };
   return (
     <Dialog judul="Istirahat seharian" tutup={tutup}>

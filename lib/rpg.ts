@@ -1,5 +1,5 @@
 import type { NamaIkon } from "@/components/ikon";
-import { AMBANG, MENIT_TAMBAHAN, addDays, bacaKm, itemKebiasaan, itemLatihan, itemTambahan, bacaMenit, menitTambahan, mingguRingan, persen, rentetan, senin, status } from "./engine";
+import { AMBANG, MENIT_TAMBAHAN, addDays, bacaKm, hariPertama, itemKebiasaan, itemLatihan, itemTambahan, bacaMenit, menitTambahan, mingguRingan, persen, rentetan, senin, status } from "./engine";
 import type { Jenis, Logs, Settings } from "./types";
 
 /*
@@ -64,11 +64,11 @@ export function serangan(s: Settings, logs: Logs, date: string, today: string) {
 
 export interface Bos { monster: Monster; mulai: string; hp: number; maks: number; kalah: boolean; peringkat: number }
 const awalCerita = (s: Settings, logs: Logs) => {
-  const d = Object.keys(logs).sort()[0];
+  const d = hariPertama(logs);
   return d && d < s.startDate ? d : s.startDate;
 };
-export function bosMinggu(s: Settings, logs: Logs, mulai: string, today: string): Bos {
-  const awal = awalCerita(s, logs), akhir = addDays(mulai, 6);
+export function bosMinggu(s: Settings, logs: Logs, mulai: string, today: string, awal = awalCerita(s, logs)): Bos {
+  const akhir = addDays(mulai, 6);
   let hari = 0, kena = 0;
   for (let d = mulai; d <= akhir; d = addDays(d, 1)) {
     if (d >= awal) hari++;
@@ -107,8 +107,8 @@ export function petualang(s: Settings, logs: Logs, today: string) {
     for (const i of l.items) if (i.done) km += bacaKm(i);
     menitExtra += itemTambahan(l).reduce((a, i) => a + (i.done ? bacaMenit(i) : 0), 0);
   }
-  const minggu: Bos[] = [];
-  for (let m = senin(awalCerita(s, logs)); m <= today; m = addDays(m, 7)) minggu.push(bosMinggu(s, logs, m, today));
+  const minggu: Bos[] = [], awal = awalCerita(s, logs);
+  for (let m = senin(awal); m <= today; m = addDays(m, 7)) minggu.push(bosMinggu(s, logs, m, today, awal));
   const menang = minggu.filter((b) => b.kalah);
   xp += menang.length * XP.bos;
   emas += menang.length * EMAS.bos;

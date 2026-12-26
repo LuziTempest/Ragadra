@@ -21,11 +21,14 @@ function useLebar() {
 }
 const Kotak = ({ tip }: { tip: Tip }) => tip && <div className="tip" role="status" style={{ left: tip.x, top: tip.y }}><b>{tip.judul}</b>{tip.isi}</div>;
 
-export function Tabel({ kepala, baris }: { kepala: string[]; baris: (string | number)[][] }) {
+type Baris = (string | number)[][];
+/** Isinya baru dibuat saat dibuka, karena riwayat bisa ribuan baris. */
+export function Tabel({ kepala, baris }: { kepala: string[]; baris: Baris | (() => Baris) }) {
+  const [buka, setBuka] = useState(false);
   return (
-    <details className="tabel"><summary>Lihat sebagai tabel</summary>
-      <div><table><thead><tr>{kepala.map((k) => <th key={k} scope="col">{k}</th>)}</tr></thead>
-        <tbody>{baris.map((b, i) => <tr key={i}>{b.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div>
+    <details className="tabel" onToggle={(e) => setBuka(e.currentTarget.open)}><summary>Lihat sebagai tabel</summary>
+      {buka && <div><table><thead><tr>{kepala.map((k) => <th key={k} scope="col">{k}</th>)}</tr></thead>
+        <tbody>{(typeof baris === "function" ? baris() : baris).map((b, i) => <tr key={i}>{b.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div>}
     </details>
   );
 }

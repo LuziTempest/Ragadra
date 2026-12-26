@@ -7,7 +7,7 @@ import type { Item, Jenis, Log, Logs, Settings } from "./types";
 
 type Koneksi = { mode: "memuat" | "lokal" | "kunci" | "sheets"; masalah?: string };
 export type SyncState = { status: "diam" | "jalan" | "gagal"; error?: string; terakhir?: number; usang?: boolean };
-interface Simpanan { settings: Settings | null; logs: Logs; tunggu: Record<string, number>; tungguSettings: boolean; pernahSync: boolean }
+interface Simpanan { settings: Settings | null; logs: Logs; tunggu: Record<string, number>; tungguSettings: boolean; pernahSync: boolean; /** Sidik riwayat per bulan dari spreadsheet, supaya bulan yang tidak berubah tidak dikirim ulang. */ sidik?: Record<string, string> }
 
 /** Setiap akun punya simpanan sendiri di perangkat, supaya data tidak tercampur saat HP dipakai bergantian. */
 const kunciData = (id: string) => (id === "pemilik" ? "hidup-sehat-v1" : `hidup-sehat-v1:${id}`);
@@ -17,6 +17,7 @@ const PEMILIK: Akun = { id: "pemilik", nama: "", email: "" };
 function akunTerakhir(): Akun {
   try { const a = JSON.parse(localStorage.getItem(KUNCI_AKUN) ?? "null"); return typeof a?.id === "string" ? a : PEMILIK; } catch { return PEMILIK; }
 }
+const MAKS_KIRIM = 400;
 const kosong: Simpanan = { settings: null, logs: {}, tunggu: {}, tungguSettings: false, pernahSync: false };
 
 function baca(id: string): Simpanan {
@@ -28,7 +29,7 @@ function baca(id: string): Simpanan {
       const l = bersihLog(v);
       if (l) logs[l.date] = { ...l, before: (v as Log).before };
     }
-    return { settings: bersihSettings(j.settings), logs, tunggu: j.tunggu ?? {}, tungguSettings: !!j.tungguSettings, pernahSync: !!j.pernahSync };
+    return { settings: bersihSettings(j.settings), logs, tunggu: j.tunggu ?? {}, tungguSettings: !!j.tungguSettings, pernahSync: !!j.pernahSync, sidik: j.sidik };
   } catch { return kosong; }
 }
 
@@ -48,6 +49,7 @@ function useIsi() {
 
   const ubah = useCallback((f: (d: Simpanan) => Simpanan) => {
     const n = f(ref.current);
+    if (n === ref.current) return; // tidak ada yang berubah: jangan gambar ulang atau simpan ulang
     ref.current = n;
     setData(n);
     try { localStorage.setItem(kunciData(refAkun.current.id), JSON.stringify(n)); } catch { /* penyimpanan penuh atau diblokir */ }
@@ -64,7 +66,7 @@ function useIsi() {
 
   const cekKoneksi = useCallback(async () => {
     try {
-      const j = await fetch("/api/status", { cache: "no-store" }).then((r) => r.json());
+      const j = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(10_000) }).then((r) => r.json());
       if (j.sheets && j.masuk && j.akun) pakaiAkun(j.akun);
       setKoneksi(j.sheets ? { mode: j.masuk ? "sheets" : "kunci" } : { mode: "lokal", masalah: j.masalah });
     } catch {
@@ -79,6 +81,8 @@ function useIsi() {
     ref.current = baca(refAkun.current.id);
     setData(ref.current);
     setToday(iso(new Date()));
+    // Sudah pernah tersambung: langsung pakai data di perangkat. Status dan sinkron menyusul.
+    if (ref.current.pernahSync) { setKoneksi({ mode: "sheets" }); setSiap(true); }
     cekKoneksi().finally(() => setSiap(true));
   }, [cekKoneksi]);
 
@@ -86,17 +90,19 @@ function useIsi() {
     if (jalan.current) { lagi.current = true; return; }
     jalan.current = true;
     setSync((s) => ({ ...s, status: "jalan" }));
-    const d = ref.current, now = iso(new Date()), milik = refAkun.current.id;
     // Sambungan pertama mengirim semua riwayat yang sudah ada di perangkat.
-    const kirim = d.pernahSync ? Object.keys(d.tunggu) : Object.keys(d.logs);
+    if (!ref.current.pernahSync) ubah((c) => ({ ...c, tunggu: { ...Object.fromEntries(Object.keys(c.logs).map((k) => [k, 1])), ...c.tunggu } }));
+    const d = ref.current, now = iso(new Date()), milik = refAkun.current.id;
+    // Dikirim bertahap supaya riwayat bertahun-tahun tidak melewati batas server.
+    const antre = Object.keys(d.tunggu), kirim = antre.slice(0, MAKS_KIRIM);
     const versi = { ...d.tunggu };
     const s = d.settings;
     const kirimS = !!s && (d.tungguSettings || !d.pernahSync);
     try {
       const r = await fetch("/api/sync", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(65_000),
         body: JSON.stringify({
-          akun: milik,
+          akun: milik, sidik: d.sidik ?? {},
           days: kirim.map((k) => d.logs[k]).filter(Boolean),
           settings: kirimS ? s : null,
           rpg: s ? (({ level, gelar, xp, emas, bos }) => ({ level, gelar, xp, emas, bos: `${bos.monster.nama} (${bos.kalah ? "kalah" : `HP ${bos.hp}/${bos.maks}`})` }))(petualang(s, d.logs, now)) : null,
@@ -114,16 +120,20 @@ function useIsi() {
       if (!r.ok) throw new Error(j.error ?? "Gagal menyinkronkan.");
       if (refAkun.current.id !== milik) return; // akun berganti di tengah jalan
       ubah((c) => {
+        const hari = j.days as Log[];
+        const sama = c.pernahSync && !hari.length && !kirim.length && !kirimS && !(j.settings && (!c.settings || j.settings.updatedAt > c.settings.updatedAt));
+        if (sama) return c;
         const tunggu = { ...c.tunggu }, logs = { ...c.logs };
         for (const k of kirim) if (tunggu[k] === versi[k]) delete tunggu[k];
-        for (const v of j.days as Log[]) if (!(v.date in tunggu)) logs[v.date] = { ...v, before: v.type === logs[v.date]?.type ? logs[v.date]?.before : undefined };
+        for (const v of hari) if (!(v.date in tunggu)) logs[v.date] = { ...v, before: v.type === logs[v.date]?.type ? logs[v.date]?.before : undefined };
         const sBerubah = c.settings?.updatedAt !== s?.updatedAt;
         const settings = !sBerubah && j.settings && (!c.settings || j.settings.updatedAt >= c.settings.updatedAt) ? j.settings : c.settings;
-        return { settings, logs, tunggu, tungguSettings: sBerubah ? c.tungguSettings : false, pernahSync: true };
+        return { settings, logs, tunggu, tungguSettings: sBerubah ? c.tungguSettings : false, pernahSync: true, sidik: j.sidik ?? undefined };
       });
+      if (antre.length > kirim.length) lagi.current = true;
       setSync({ status: "diam", terakhir: Date.now(), usang: !!j.usang });
     } catch (e) {
-      setSync((x) => ({ ...x, status: "gagal", error: e instanceof TypeError ? "Tidak ada koneksi. Data tersimpan di perangkat dan dikirim nanti." : (e as Error).message }));
+      setSync((x) => ({ ...x, status: "gagal", error: e instanceof TypeError || (e as Error).name === "TimeoutError" ? "Tidak ada koneksi. Data tersimpan di perangkat dan dikirim nanti." : (e as Error).message }));
     } finally {
       jalan.current = false;
       if (lagi.current) { lagi.current = false; void sinkron(); }

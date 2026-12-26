@@ -1,12 +1,12 @@
 /** Ikon bertema RPG dari public/ikon.svg (game-icons.net, CC BY 3.0). */
 export type NamaIkon =
-  | "ksatria" | "penyihir" | "pemanah" | "barbar" | "pencuri" | "ninja" | "goblin" | "kerangka"
+  | "ksatria" | "penyihir" | "pemanah" | "barbar" | "pencuri" | "goblin" | "kerangka"
   | "golem" | "mimik" | "naga" | "lendir" | "koin" | "peti" | "petiKunci" | "kastil"
-  | "tenda" | "peta" | "pedang" | "perisai" | "gulungan" | "piala" | "ramuan" | "ramuan2"
-  | "ramuan3" | "gembok" | "mantra" | "permata" | "bulan" | "apiUnggun" | "gunung" | "pinus"
-  | "mahkota" | "medali" | "sepatu" | "tinju" | "pena" | "kompas" | "roda" | "bintang"
-  | "tongkat" | "otot" | "lompat" | "meditasi" | "buah" | "air" | "tidur" | "panah"
-  | "hantu" | "api" | "bot" | "beban" | "tulang" | "kaki" | "perut" | "toko"
+  | "tenda" | "peta" | "pedang" | "perisai" | "gulungan" | "piala" | "ramuan"
+  | "gembok" | "mantra" | "permata" | "bulan" | "apiUnggun" | "gunung" | "pinus"
+  | "mahkota" | "sepatu" | "tinju" | "pena" | "kompas" | "roda" | "bintang"
+  | "otot" | "lompat" | "meditasi" | "buah" | "air" | "tidur" | "panah"
+  | "api" | "bot" | "beban" | "tulang" | "kaki" | "perut" | "toko"
   | "tengkorak" | "gantung"
   | "wyvern" | "nagaDuri" | "nagaLaut" | "nagaPerisai" | "benteng" | "kuda" | "gargoyle";
 
