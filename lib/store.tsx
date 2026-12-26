@@ -9,12 +9,19 @@ type Koneksi = { mode: "memuat" | "lokal" | "kunci" | "sheets"; masalah?: string
 export type SyncState = { status: "diam" | "jalan" | "gagal"; error?: string; terakhir?: number; usang?: boolean };
 interface Simpanan { settings: Settings | null; logs: Logs; tunggu: Record<string, number>; tungguSettings: boolean; pernahSync: boolean }
 
-const KUNCI = "hidup-sehat-v1";
+/** Setiap akun punya simpanan sendiri di perangkat, supaya data tidak tercampur saat HP dipakai bergantian. */
+const kunciData = (id: string) => (id === "pemilik" ? "hidup-sehat-v1" : `hidup-sehat-v1:${id}`);
+const KUNCI_AKUN = "ragadra-akun";
+export interface Akun { id: string; nama: string; email: string }
+const PEMILIK: Akun = { id: "pemilik", nama: "", email: "" };
+function akunTerakhir(): Akun {
+  try { const a = JSON.parse(localStorage.getItem(KUNCI_AKUN) ?? "null"); return typeof a?.id === "string" ? a : PEMILIK; } catch { return PEMILIK; }
+}
 const kosong: Simpanan = { settings: null, logs: {}, tunggu: {}, tungguSettings: false, pernahSync: false };
 
-function baca(): Simpanan {
+function baca(id: string): Simpanan {
   try {
-    const j = JSON.parse(localStorage.getItem(KUNCI) ?? "null");
+    const j = JSON.parse(localStorage.getItem(kunciData(id)) ?? "null");
     if (!j) return kosong;
     const logs: Logs = {};
     for (const v of Object.values(j.logs ?? {})) {
@@ -31,7 +38,9 @@ function useIsi() {
   const [today, setToday] = useState("");
   const [koneksi, setKoneksi] = useState<Koneksi>({ mode: "memuat" });
   const [sync, setSync] = useState<SyncState>({ status: "diam" });
+  const [akun, setAkun] = useState<Akun>(PEMILIK);
   const ref = useRef(data);
+  const refAkun = useRef(akun);
   const jalan = useRef(false);
   const lagi = useRef(false);
   /** Waktu tindakan terakhir pengguna, supaya kabar hadiah tidak muncul karena sinkron. */
@@ -41,21 +50,33 @@ function useIsi() {
     const n = f(ref.current);
     ref.current = n;
     setData(n);
-    try { localStorage.setItem(KUNCI, JSON.stringify(n)); } catch { /* penyimpanan penuh atau diblokir */ }
+    try { localStorage.setItem(kunciData(refAkun.current.id), JSON.stringify(n)); } catch { /* penyimpanan penuh atau diblokir */ }
+  }, []);
+
+  /** Berpindah ke simpanan akun lain. */
+  const pakaiAkun = useCallback((a: Akun) => {
+    const beda = refAkun.current.id !== a.id;
+    refAkun.current = a;
+    setAkun(a);
+    try { localStorage.setItem(KUNCI_AKUN, JSON.stringify(a)); } catch { /* diabaikan */ }
+    if (beda) { ref.current = baca(a.id); setData(ref.current); }
   }, []);
 
   const cekKoneksi = useCallback(async () => {
     try {
       const j = await fetch("/api/status", { cache: "no-store" }).then((r) => r.json());
+      if (j.sheets && j.masuk && j.akun) pakaiAkun(j.akun);
       setKoneksi(j.sheets ? { mode: j.masuk ? "sheets" : "kunci" } : { mode: "lokal", masalah: j.masalah });
     } catch {
       // Tanpa internet: pakai data di perangkat, coba lagi nanti.
       setKoneksi(ref.current.pernahSync ? { mode: "sheets" } : { mode: "lokal" });
     }
-  }, []);
+  }, [pakaiAkun]);
 
   useEffect(() => {
-    ref.current = baca();
+    refAkun.current = akunTerakhir();
+    setAkun(refAkun.current);
+    ref.current = baca(refAkun.current.id);
     setData(ref.current);
     setToday(iso(new Date()));
     cekKoneksi().finally(() => setSiap(true));
@@ -65,7 +86,7 @@ function useIsi() {
     if (jalan.current) { lagi.current = true; return; }
     jalan.current = true;
     setSync((s) => ({ ...s, status: "jalan" }));
-    const d = ref.current, now = iso(new Date());
+    const d = ref.current, now = iso(new Date()), milik = refAkun.current.id;
     // Sambungan pertama mengirim semua riwayat yang sudah ada di perangkat.
     const kirim = d.pernahSync ? Object.keys(d.tunggu) : Object.keys(d.logs);
     const versi = { ...d.tunggu };
@@ -75,6 +96,7 @@ function useIsi() {
       const r = await fetch("/api/sync", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          akun: milik,
           days: kirim.map((k) => d.logs[k]).filter(Boolean),
           settings: kirimS ? s : null,
           rpg: s ? (({ level, gelar, xp, emas, bos }) => ({ level, gelar, xp, emas, bos: `${bos.monster.nama} (${bos.kalah ? "kalah" : `HP ${bos.hp}/${bos.maks}`})` }))(petualang(s, d.logs, now)) : null,
@@ -86,8 +108,11 @@ function useIsi() {
         }),
       });
       const j = await r.json().catch(() => ({}));
+      // Tab lain sudah berganti akun: jangan campur datanya, ikuti akun yang sekarang.
+      if (r.status === 409) { await cekKoneksi(); return; }
       if (r.status === 401) { setKoneksi({ mode: "kunci" }); throw new Error("Masuk dulu."); }
       if (!r.ok) throw new Error(j.error ?? "Gagal menyinkronkan.");
+      if (refAkun.current.id !== milik) return; // akun berganti di tengah jalan
       ubah((c) => {
         const tunggu = { ...c.tunggu }, logs = { ...c.logs };
         for (const k of kirim) if (tunggu[k] === versi[k]) delete tunggu[k];
@@ -103,7 +128,7 @@ function useIsi() {
       jalan.current = false;
       if (lagi.current) { lagi.current = false; void sinkron(); }
     }
-  }, [ubah]);
+  }, [ubah, cekKoneksi]);
 
   // Kirim sesaat setelah berubah; ambil lagi saat aplikasi dibuka kembali dan tiap menit.
   const tanda = JSON.stringify([data.tunggu, data.tungguSettings]);
@@ -198,20 +223,29 @@ function useIsi() {
       masuk: async (pin: string) => {
         const r = await fetch("/api/masuk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) }).catch(() => null);
         if (!r) return "Tidak ada koneksi.";
-        if (!r.ok) return ((await r.json().catch(() => ({}))).error as string) ?? "Gagal masuk.";
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.akun) return (j.error as string) ?? "Gagal masuk.";
+        pakaiAkun(j.akun);
         setKoneksi({ mode: "sheets" });
         return null;
       },
+      /** Dipanggil setelah PIN baru dicatat; sesinya sudah dipasang oleh server. */
+      lanjutkan: (a: Akun) => { pakaiAkun(a); setKoneksi({ mode: "sheets" }); },
       keluar: async () => {
-        await fetch("/api/masuk", { method: "DELETE" }).catch(() => null);
-        localStorage.removeItem(KUNCI);
+        // Tanpa internet cookie tidak bisa dihapus, jadi jangan berpura-pura sudah keluar.
+        const r = await fetch("/api/masuk", { method: "DELETE" }).catch(() => null);
+        if (!r?.ok) return "Butuh internet untuk keluar.";
+        localStorage.removeItem(kunciData(refAkun.current.id));
+        localStorage.removeItem(KUNCI_AKUN);
+        sessionStorage.removeItem("ragadra-mulai"); // kembali ke halaman selamat datang
         location.href = "/";
+        return null;
       },
     };
-  }, [atur, simpan, ubah]);
+  }, [atur, simpan, ubah, pakaiAkun]);
 
   const rpg = useMemo(() => (data.settings && today ? petualang(data.settings, data.logs, today) : null), [data.settings, data.logs, today]);
-  return { ...data, siap, today, koneksi, sync, sinkron, aksi, persen, rpg, sentuh };
+  return { ...data, siap, today, koneksi, sync, sinkron, aksi, persen, rpg, sentuh, akun };
 }
 
 type Isi = ReturnType<typeof useIsi>;

@@ -1,9 +1,9 @@
 /**
- * Hidup Sehat - penghubung Google Sheets.
+ * Ragadra - penghubung Google Sheets.
  * Tempel seluruh isi file ini di Ekstensi > Apps Script pada spreadsheet kosong,
  * lalu jalankan fungsi "siapkan". Langkah lengkap ada di README.md.
  */
-var VERSI = 2;
+var VERSI = 3;
 var HARIAN = 'Harian', RINGKASAN = 'Ringkasan', JADWAL = 'Jadwal', DASBOR = 'Dasbor', SETELAN = 'Setelan';
 var KOLOM_HARIAN = ['Selesai', 'Latihan', 'Target', 'Tanggal', 'Jenis', 'Tingkat', 'Menit aerobik', 'Kunci'];
 var KOLOM_RINGKASAN = ['Tanggal', 'Jenis', 'Selesai', 'Total', 'Persen', 'Dihitung', 'Rasa', 'Alasan istirahat', 'Catatan', 'Menit aerobik', 'Diperbarui', 'Kunci'];
@@ -12,7 +12,7 @@ var NAMA_JENIS = { rumahan: 'Workout rumahan', kalistenik: 'Kalistenik', jogging
 var EMAS = '#CA8A04', UNGU = '#581C87', KULIT = '#2C1A10', PERKAMEN = '#F5E6D3';
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Hidup Sehat')
+  SpreadsheetApp.getUi().createMenu('Ragadra')
     .addItem('Rapikan ulang lembar', 'siapkan')
     .addItem('Lihat kode rahasia', 'lihatKode')
     .addToUi();
@@ -24,7 +24,14 @@ function lihatKode() {
 
 /** Jalankan sekali. Aman diulang: data lama tidak dihapus. */
 function siapkan() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  siapkanDi_(SpreadsheetApp.getActiveSpreadsheet());
+  pengguna_();
+  // Dipanggil di sini supaya izin mengirim email diminta sekarang, bukan saat orang pertama mendaftar.
+  Logger.log('Sisa jatah email hari ini: ' + MailApp.getRemainingDailyQuota());
+  Logger.log('Selesai. SHEETS_SECRET kamu: ' + kode_());
+}
+
+function siapkanDi_(ss) {
   var h = lembar_(ss, HARIAN, KOLOM_HARIAN), r = lembar_(ss, RINGKASAN, KOLOM_RINGKASAN);
   var j = lembar_(ss, JADWAL, KOLOM_JADWAL), d = lembar_(ss, DASBOR, null), p = lembar_(ss, SETELAN, ['Nama', 'Isi (jangan diubah)']);
 
@@ -57,7 +64,6 @@ function siapkan() {
   rekap_(ss);
   grafik_(d);
   ss.setActiveSheet(h);
-  Logger.log('Selesai. SHEETS_SECRET kamu: ' + kode_());
 }
 
 function lembar_(ss, nama, kolom) {
@@ -100,8 +106,10 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return json_({ ok: false, error: 'sibuk' });
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (!ss.getSheetByName(HARIAN) || !ss.getSheetByName(DASBOR)) siapkan();
+    if (b.aksi) return json_(akun_(b));
+    var ss = b.uid && b.uid !== 'pemilik' ? milik_(b) : SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return json_({ ok: false, error: 'akses' });
+    if (!ss.getSheetByName(HARIAN) || !ss.getSheetByName(DASBOR)) siapkanDi_(ss);
     var days = b.days || [];
     if (days.length || b.plan) simpan_(ss, days, b.plan);
     if (b.week) jadwal_(ss, b.week);
@@ -115,6 +123,130 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------- Akun: PIN per orang, email diverifikasi ---------- */
+var PENGGUNA = 'Pengguna';
+var KOLOM_PENGGUNA = ['ID', 'Email', 'Nama', 'Sidik PIN', 'Spreadsheet', 'Dibuat', 'Terakhir masuk', 'Status'];
+var MAKS_ANGGOTA = 25, MAKS_EMAIL_SEHARI = 40;
+
+function pengguna_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), s = ss.getSheetByName(PENGGUNA);
+  if (!s) {
+    s = lembar_(ss, PENGGUNA, KOLOM_PENGGUNA);
+    s.getRange('A2:H').setNumberFormat('@');
+    s.hideSheet();
+  }
+  return s;
+}
+function daftarPengguna_() {
+  return isi_(pengguna_(), KOLOM_PENGGUNA).map(function (x, i) {
+    return { baris: i + 2, id: String(x[0]), email: String(x[1]), nama: String(x[2]), sidik: String(x[3]), sheet: String(x[4]), dibuat: String(x[5]), terakhir: String(x[6]), aktif: x[7] === 'aktif' };
+  }).filter(function (u) { return u.id; });
+}
+function cari_(f) { return daftarPengguna_().filter(f)[0] || null; }
+function kini_() { return Utilities.formatDate(new Date(), SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm'); }
+function dibuka_() { return PropertiesService.getScriptProperties().getProperty('PENDAFTARAN') !== 'tutup'; }
+
+/** Menaikkan hitungan yang hilang sendiri setelah sekian detik. */
+function hitung_(kunci, detik) {
+  var c = CacheService.getScriptCache(), n = Number(c.get(kunci) || 0) + 1;
+  c.put(kunci, String(n), detik);
+  return n;
+}
+
+function akun_(b) {
+  var c = CacheService.getScriptCache(), ip = String(b.ip || '-').slice(0, 64);
+  var email = String(b.email || '').toLowerCase().slice(0, 100), u;
+
+  if (b.aksi === 'masuk') {
+    // Lima kali salah dari alamat yang sama: terkunci 15 menit.
+    if (Number(c.get('salah:' + ip) || 0) >= 5) return { ok: true, versi: VERSI, hasil: 'terkunci' };
+    if (b.pemilik === true) { c.remove('salah:' + ip); return { ok: true, versi: VERSI, hasil: 'masuk', akun: { id: 'pemilik', nama: '', email: '', kv: '' } }; }
+    u = b.sidik && cari_(function (x) { return x.sidik === b.sidik; });
+    if (!u) return { ok: true, versi: VERSI, hasil: hitung_('salah:' + ip, 900) >= 5 ? 'terkunci' : 'salah' };
+    if (!u.aktif) return { ok: true, versi: VERSI, hasil: 'blokir' };
+    c.remove('salah:' + ip);
+    pengguna_().getRange(u.baris, 7).setValue(kini_());
+    return { ok: true, versi: VERSI, hasil: 'masuk', akun: kartu_(u) };
+  }
+
+  if (b.aksi === 'kirim') {
+    u = cari_(function (x) { return x.email === email; });
+    if (!u && !dibuka_()) return { ok: true, versi: VERSI, hasil: 'tutup' };
+    if (!u && daftarPengguna_().length >= MAKS_ANGGOTA) return { ok: true, versi: VERSI, hasil: 'penuh' };
+    if (c.get('jeda:' + email)) return { ok: true, versi: VERSI, hasil: 'jeda' };
+    var hari = Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd');
+    if (hitung_('kirimip:' + ip, 3600) > 6 || hitung_('kirimem:' + email, 21600) > 5) return { ok: true, versi: VERSI, hasil: 'sering' };
+    if (hitungHarian_(hari) > MAKS_EMAIL_SEHARI || MailApp.getRemainingDailyQuota() < 3) return { ok: true, versi: VERSI, hasil: 'jatah' };
+    var kode = ('000000' + parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 1000000).slice(-6);
+    c.put('otp:' + email, kode, 600);
+    c.remove('otpn:' + email);
+    c.put('jeda:' + email, '1', 60);
+    MailApp.sendEmail({
+      to: email, name: 'Ragadra', subject: 'Kode verifikasi Ragadra: ' + kode,
+      body: 'Kode verifikasi Ragadra kamu: ' + kode + '\n\nBerlaku 10 menit. Jangan berikan kode ini ke siapa pun.\nKalau kamu tidak memintanya, abaikan saja email ini.'
+    });
+    return { ok: true, versi: VERSI, hasil: 'terkirim' };
+  }
+
+  if (b.aksi === 'cek') {
+    var benar = c.get('otp:' + email);
+    if (!benar) return { ok: true, versi: VERSI, hasil: 'kedaluwarsa' };
+    if (String(b.kode) !== benar) {
+      if (hitung_('otpn:' + email, 600) >= 5) { c.remove('otp:' + email); return { ok: true, versi: VERSI, hasil: 'kedaluwarsa' }; }
+      return { ok: true, versi: VERSI, hasil: 'salah' };
+    }
+    c.remove('otp:' + email);
+    u = cari_(function (x) { return x.email === email; });
+    if (u && !u.aktif) return { ok: true, versi: VERSI, hasil: 'blokir' };
+    var s = pengguna_();
+    if (u) {
+      // PIN baru untuk akun lama. PIN dan semua sesi yang lama langsung tidak berlaku.
+      s.getRange(u.baris, 4).setValue(b.sidik);
+      u.sidik = b.sidik;
+      return { ok: true, versi: VERSI, hasil: 'masuk', lama: true, akun: kartu_(u) };
+    }
+    if (!dibuka_()) return { ok: true, versi: VERSI, hasil: 'tutup' };
+    if (daftarPengguna_().length >= MAKS_ANGGOTA) return { ok: true, versi: VERSI, hasil: 'penuh' };
+    u = { id: 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), email: email, nama: String(b.nama || '').slice(0, 40), sidik: b.sidik };
+    var baris = s.getLastRow() + 1;
+    if (baris > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 50);
+    s.getRange(baris, 1, 1, KOLOM_PENGGUNA.length).setValues([[u.id, teks_(u.email), teks_(u.nama), u.sidik, '', kini_(), kini_(), 'aktif']]);
+    return { ok: true, versi: VERSI, hasil: 'masuk', lama: false, akun: kartu_(u) };
+  }
+
+  if (b.aksi === 'anggota') {
+    if (b.pendaftaran === 'buka' || b.pendaftaran === 'tutup') PropertiesService.getScriptProperties().setProperty('PENDAFTARAN', b.pendaftaran);
+    u = b.id && cari_(function (x) { return x.id === b.id; });
+    if (u) pengguna_().getRange(u.baris, 8).setValue(b.aktif === true ? 'aktif' : 'blokir');
+    return {
+      ok: true, versi: VERSI, hasil: 'daftar', dibuka: dibuka_(), maks: MAKS_ANGGOTA,
+      anggota: daftarPengguna_().map(function (x) { return { id: x.id, nama: x.nama, email: x.email, dibuat: x.dibuat, terakhir: x.terakhir, aktif: x.aktif }; })
+    };
+  }
+  return { ok: false, error: 'format' };
+}
+function kartu_(u) { return { id: u.id, nama: u.nama, email: u.email, kv: u.sidik.slice(0, 16) }; }
+
+function hitungHarian_(hari) {
+  var p = PropertiesService.getScriptProperties(), a = String(p.getProperty('EMAIL_HARIAN') || '').split(':');
+  var n = a[0] === hari ? Number(a[1]) + 1 : 1;
+  p.setProperty('EMAIL_HARIAN', hari + ':' + n);
+  return n;
+}
+
+/** Spreadsheet milik satu anggota, dibuat saat pertama kali dibutuhkan. null = tidak berhak. */
+function milik_(b) {
+  var u = cari_(function (x) { return x.id === b.uid; });
+  if (!u || !u.aktif || !b.kv || u.sidik.slice(0, 16) !== b.kv) return null;
+  if (u.sheet) return SpreadsheetApp.openById(u.sheet);
+  var ss = SpreadsheetApp.create('Ragadra - ' + (u.nama || u.email)), awal = ss.getSheets();
+  ss.setSpreadsheetTimeZone(SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone());
+  pengguna_().getRange(u.baris, 5).setValue(ss.getId());
+  siapkanDi_(ss);
+  awal.forEach(function (s) { ss.deleteSheet(s); });
+  return ss;
 }
 
 function json_(o) {
@@ -309,7 +441,7 @@ function rekap_(ss) {
     baris.push([tgl_(m).split(', ')[1].replace(/ \d{4}$/, ''), a[0], a[1], a[2]]);
   }
   d.getRange('A7:A18').setNumberFormat('@');
-  d.getRange('A1').setValue('Hidup Sehat').setFontSize(18).setFontWeight('bold').setFontColor(EMAS);
+  d.getRange('A1').setValue('Ragadra').setFontSize(18).setFontWeight('bold').setFontColor(EMAS);
   d.getRange('A3:B4').setValues([['Total hari latihan', latihan], ['Total hari istirahat', istirahat]]);
   d.getRange('A6:D6').setValues([['Minggu mulai', 'Latihan', 'Istirahat', 'Menit aerobik']]).setFontWeight('bold').setBackground(KULIT).setFontColor(PERKAMEN);
   d.getRange('A7:D18').setValues(baris);

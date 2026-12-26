@@ -19,7 +19,7 @@ Buka http://localhost:3000.
 
 1. Buka https://sheets.new dan beri nama, misalnya "Ragadra".
 2. Pilih **Ekstensi > Apps Script**. Hapus isi yang ada, lalu tempel seluruh isi `google-sheets/Code.gs`. Simpan.
-3. Di bagian atas, pilih fungsi **siapkan**, lalu klik **Jalankan**. Google meminta izin untuk skripmu sendiri: pilih akunmu. Kalau muncul "Google belum memverifikasi aplikasi ini", klik **Lanjutan**, lalu lanjutkan ke proyekmu.
+3. Di bagian atas, pilih fungsi **siapkan**, lalu klik **Jalankan**. Google meminta izin untuk skripmu sendiri: pilih akunmu. Izinnya mencakup spreadsheet, membuat file spreadsheet untuk orang lain, dan mengirim email kode verifikasi. Kalau muncul "Google belum memverifikasi aplikasi ini", klik **Lanjutan**, lalu lanjutkan ke proyekmu.
 4. Di log eksekusi muncul **SHEETS_SECRET**. Salin kodenya.
 5. Klik **Deploy > Deployment baru**, pilih jenis **Aplikasi web**:
    - Jalankan sebagai: **Saya**
@@ -44,9 +44,18 @@ Setelah itu buka **Settings > Environment Variables** di proyek Vercel dan isi:
 |---|---|
 | `SHEETS_URL` | URL dari langkah 2.6 |
 | `SHEETS_SECRET` | Kode dari langkah 2.4 |
-| `APP_PIN` | Kata sandi pilihanmu, minimal 8 karakter |
+| `APP_PIN` | PIN pengelola pilihanmu, minimal 8 karakter |
 
-Lalu deploy ulang (`npx vercel --prod`, atau tombol **Redeploy**). Buka alamatnya, masukkan kata sandi, selesai. 
+Lalu deploy ulang (`npx vercel --prod`, atau tombol **Redeploy**). Buka alamatnya, tekan **Mulai dan masuk**, masukkan PIN, selesai.
+
+## Akun untuk orang lain
+
+- Orang lain membuka alamat yang sama, menekan **Buat PIN baru**, mengisi email, lalu memasukkan kode 6 angka yang dikirim ke email itu. PIN-nya dibuat otomatis dan hanya tampil sekali.
+- Lupa PIN: ulangi dengan email yang sama. PIN dan sesi lama langsung mati, progres tetap ada.
+- Setiap orang punya file spreadsheet sendiri di Google Drive pengelola, bernama "Ragadra - nama". Pengelola bisa membukanya, dan halaman pendaftaran memberi tahu hal ini.
+- Pengelola masuk dengan `APP_PIN`. Di Atur > **Petualang lain**, pengelola bisa memblokir akun dan menutup pendaftaran.
+- Batas: 25 orang, 40 email kode per hari, 5 PIN salah mengunci alamat internet itu 15 menit. Angkanya ada di `google-sheets/Code.gs`.
+- Yang disimpan di lembar tersembunyi **Pengguna** hanya sidik PIN, bukan PIN aslinya. Jangan ganti `SHEETS_SECRET`, karena semua PIN orang lain ikut tidak berlaku.
 
 ## Pasang di HP
 
@@ -98,8 +107,9 @@ Halaman **Dasbor** menampilkan angka penting, XP mingguan, pembagian sesi, atrib
 | Pesan | Perbaikan |
 |---|---|
 | Google tidak mengizinkan akses | Ulangi langkah 2.5, pastikan aksesnya **Siapa saja** |
-| SHEETS_SECRET tidak cocok | Di spreadsheet: menu **Hidup Sehat > Lihat kode rahasia**, salin ke Vercel, deploy ulang |
+| SHEETS_SECRET tidak cocok | Di spreadsheet: menu **Ragadra > Lihat kode rahasia**, salin ke Vercel, deploy ulang |
 | Skrip di spreadsheet masih versi lama | Tempel ulang isi `Code.gs`, simpan, lalu **Deploy > Kelola deployment > Edit > Versi baru** |
+| Kode verifikasi tidak terkirim | Jalankan lagi fungsi **siapkan** dan setujui izin email, lalu deploy versi baru |
 | Mengubah `Code.gs` tapi tidak berpengaruh | **Deploy > Kelola deployment > Edit > Versi baru** |
 
 ## Mengubah program

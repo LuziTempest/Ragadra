@@ -1,6 +1,7 @@
 "use client";
-import { CircleCheck, Download, HardDrive, LogOut, RotateCcw, TriangleAlert, Upload } from "lucide-react";
+import { CircleCheck, Download, HardDrive, RotateCcw, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { PanelAkun, PanelAnggota } from "@/components/akun";
 import { Bagian, Spanduk } from "@/components/bagian";
 import { PilihHero, TITIK } from "@/components/kerangka";
 import { PasangAplikasi } from "@/components/pasang";
@@ -57,7 +58,8 @@ function SetelTampilan() {
 }
 
 export default function Pengaturan() {
-  const { settings: s, logs, aksi, koneksi, sync, sinkron, tunggu } = useApp();
+  const { settings: s, logs, aksi, koneksi, sync, sinkron, akun } = useApp();
+  const pemilik = akun.id === "pemilik";
   const [pesan, setPesan] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const saran = cekJadwal(s.jadwal);
@@ -83,13 +85,14 @@ export default function Pengaturan() {
           <Saklar on={s.palang} ubah={(v) => aksi.atur({ palang: v })} judul="Punya palang pull-up" ket="Mengganti latihan tarik di hari kalistenik." />
           <Saklar on={s.kebiasaan} ubah={(v) => aksi.atur({ kebiasaan: v })} judul="Kebiasaan sehat" ket="Tidur, sayur dan buah, minum air di daftar harian." />
         </Bagian>
-        <PasangAplikasi />
+        <PanelAkun />
+        {pemilik && <PasangAplikasi />}
         <Bagian judul="Google Sheets" ikon="gulungan" nada="hijau" urut={5}>
           {koneksi.mode === "sheets" ? (
             <>
-              <p className="pesan">{sync.status === "gagal" ? <TriangleAlert size={20} aria-hidden /> : <CircleCheck size={20} aria-hidden />}{sync.status === "gagal" ? sync.error : "Tersambung. Centang di sini atau di spreadsheet, keduanya saling mengikuti."}</p>
-              {sync.usang && <p className="pesan"><TriangleAlert size={20} aria-hidden />Skrip di spreadsheet masih versi lama, jadi quest sampingan salah dihitung di sana. Tempel ulang Code.gs, lalu Deploy, Kelola deployment, Edit, Versi baru.</p>}
-              <div className="baris"><button className="btn" onClick={sinkron} disabled={sync.status === "jalan"}>{sync.status === "jalan" ? "Menyinkronkan" : "Sinkronkan sekarang"}</button><button className="btn" onClick={() => aksi.keluar()} disabled={sync.status === "gagal" || Object.keys(tunggu).length > 0}><LogOut size={18} aria-hidden />Keluar dari perangkat ini</button></div>
+              <p className="pesan">{sync.status === "gagal" ? <TriangleAlert size={20} aria-hidden /> : <CircleCheck size={20} aria-hidden />}{sync.status === "gagal" ? sync.error : pemilik ? "Tersambung. Centang di sini atau di spreadsheet, keduanya saling mengikuti." : "Tersambung. Progresmu tersimpan di spreadsheet pengelola dan muncul di semua perangkatmu."}</p>
+              {sync.usang && pemilik && <p className="pesan"><TriangleAlert size={20} aria-hidden />Skrip di spreadsheet masih versi lama, jadi orang lain belum bisa membuat PIN. Tempel ulang Code.gs, lalu Deploy, Kelola deployment, Edit, Versi baru.</p>}
+              <div className="baris"><button className="btn" onClick={sinkron} disabled={sync.status === "jalan"}>{sync.status === "jalan" ? "Menyinkronkan" : "Sinkronkan sekarang"}</button></div>
             </>
           ) : (
             <p className="pesan">{koneksi.masalah ? <TriangleAlert size={20} aria-hidden /> : <HardDrive size={20} aria-hidden />}{koneksi.masalah ?? "Belum tersambung. Data tersimpan di browser ini saja. Ikuti README untuk menyambungkan, dan riwayat yang ada akan ikut terkirim."}</p>
@@ -117,6 +120,8 @@ export default function Pengaturan() {
           <p className="muted">Ubah target, urutan, atau tambahkan latihanmu sendiri. Untuk mengubah satu hari saja, pakai tombol Ubah di halaman Quest.</p>
           <IsiProgram />
         </Bagian>
+        <PanelAnggota />
+        {!pemilik && <PasangAplikasi />}
         <Bagian judul="Cadangan" ikon="petiKunci" nada="hijau" urut={6}>
           <div className="baris">
             <button className="btn" onClick={csv}><Download size={18} aria-hidden />Unduh CSV untuk Excel</button>

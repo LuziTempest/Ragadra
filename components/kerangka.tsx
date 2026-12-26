@@ -3,12 +3,14 @@ import { CloudAlert, CloudCheck, HardDrive, LoaderCircle } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Daftar, Masuk, TombolKeluar } from "./akun";
 import { Rpg, type NamaIkon } from "./ikon";
 import { Saklar } from "./kecil";
 import { PetaQuest } from "./lintasan";
 import { DaftarLuring } from "./pasang";
 import { Kabar, KartuHero } from "./petualang";
+import { Sambutan, usePintu } from "./sambutan";
 import { JADWAL_AWAL } from "@/lib/program";
 import { HADIAH_AWAL, PAHLAWAN, type Pahlawan } from "@/lib/rpg";
 import { Penyedia, useStore } from "@/lib/store";
@@ -33,17 +35,40 @@ function Merek() {
   return <div className="merek"><img src="/icon.svg" alt="" width={34} height={34} />Ragadra</div>;
 }
 
+const SUDAH = "ragadra-mulai";
+
+/** Urutan masuk: sambutan setiap kali dibuka, PIN kalau belum masuk, lalu aplikasi. */
 function Gerbang({ children }: { children: React.ReactNode }) {
+  const { koneksi } = useStore();
+  const [layar, setLayar] = useState<"cek" | "sambutan" | "masuk" | "daftar" | "aplikasi">("cek");
+  const { lewat, pintu } = usePintu();
+  // Memuat ulang di tab yang sama tidak menampilkan sambutan lagi; membuka aplikasi dari awal menampilkannya.
+  useEffect(() => { let s = false; try { s = sessionStorage.getItem(SUDAH) === "1"; } catch { /* diabaikan */ } setLayar(s ? "aplikasi" : "sambutan"); }, []);
+  const buka = () => { try { sessionStorage.setItem(SUDAH, "1"); } catch { /* diabaikan */ } lewat(() => setLayar("aplikasi")); };
+  const ke = (l: typeof layar) => { setLayar(l); scrollTo(0, 0); };
+  const kunci = koneksi.mode === "kunci";
+  return (
+    <>
+      {layar === "cek" ? <div className="memuat" role="status"><LoaderCircle className="putar" aria-hidden />Membuka peta</div>
+        : layar === "sambutan" ? <Sambutan mulai={() => (kunci ? ke("masuk") : buka())} daftar={() => ke("daftar")} />
+        : layar === "daftar" ? <Daftar kembali={() => ke("sambutan")} selesai={buka} />
+        : layar === "masuk" || kunci ? <Masuk kembali={() => ke("sambutan")} daftar={() => ke("daftar")} selesai={buka} />
+        : <Aplikasi>{children}</Aplikasi>}
+      {pintu}
+    </>
+  );
+}
+
+function Aplikasi({ children }: { children: React.ReactNode }) {
   const { siap, settings, koneksi, pernahSync, sync, sinkron } = useStore();
   if (!siap) return <div className="memuat" role="status"><LoaderCircle className="putar" aria-hidden />Membuka peta</div>;
-  if (koneksi.mode === "kunci") return <Masuk />;
   if (!settings) {
     // Perangkat baru: tunggu data dari spreadsheet dulu sebelum menawarkan pengisian awal.
     if (koneksi.mode === "sheets" && !pernahSync) return (
       <div className="memuat" role="status">
         {sync.status === "gagal"
           ? <><CloudAlert aria-hidden /><p>{sync.error}</p><button className="btn" onClick={sinkron}>Coba lagi</button></>
-          : <><LoaderCircle className="putar" aria-hidden />Mengambil data dari spreadsheet</>}
+          : <><LoaderCircle className="putar" aria-hidden />Menyiapkan buku petualanganmu</>}
       </div>
     );
     return <Awal />;
@@ -75,29 +100,12 @@ function Nav() {
           </li>
         ))}
       </ul>
+      <div className="kaki">
+      {!lokal && <TombolKeluar className="sync keluar" />}
       {lokal ? <Link href="/pengaturan" className="sync" style={{ textDecoration: "none" }}>{isi}</Link>
         : <button className="sync" onClick={sinkron} aria-label={`${judul}. Sinkronkan sekarang`}>{isi}</button>}
-    </nav>
-  );
-}
-
-function Masuk() {
-  const { aksi } = useStore();
-  const [pin, setPin] = useState(""), [salah, setSalah] = useState(""), [tunggu, setTunggu] = useState(false);
-  return (
-    <div className="gerbang">
-      <div className="kiri"><h1>Gerbang kastil</h1><p>Ucapkan sandinya untuk melanjutkan petualangan.</p></div>
-      <div className="kanan">
-        <form onSubmit={async (e) => { e.preventDefault(); setTunggu(true); setSalah(""); const r = await aksi.masuk(pin); setTunggu(false); if (r) setSalah(r); }}>
-          <div className="field">
-            <label htmlFor="pin">Kata sandi</label>
-            <input id="pin" type="password" autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} required aria-invalid={!!salah} aria-describedby="ket-pin" />
-            <span id="ket-pin" role="alert" className={salah ? "salah" : "muted"} style={{ fontWeight: 450 }}>{salah || "Isi APP_PIN yang kamu pasang di Vercel."}</span>
-          </div>
-          <button className="btn utama" disabled={tunggu}>{tunggu ? "Memeriksa" : "Masuk"}</button>
-        </form>
       </div>
-    </div>
+    </nav>
   );
 }
 
@@ -116,9 +124,9 @@ export function PilihHero({ nilai, ubah }: { nilai: Pahlawan; ubah: (p: Pahlawan
 }
 
 function Awal() {
-  const { aksi, today } = useStore();
+  const { aksi, today, akun } = useStore();
   const [hero, setHero] = useState<Pahlawan>("ksatria");
-  const [nama, setNama] = useState(""), [mulai, setMulai] = useState<Mulai>("daftar"), [palang, setPalang] = useState(false);
+  const [nama, setNama] = useState(akun.nama), [mulai, setMulai] = useState<Mulai>("daftar"), [palang, setPalang] = useState(false);
   return (
     <div className="gerbang">
       <div className="kiri">
