@@ -2,7 +2,8 @@
 import { ArrowLeft, Check, Copy, Eye, EyeOff, LogOut, Mail, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Bagian } from "./bagian";
-import { Rpg } from "./ikon";
+import { Adegan } from "./gerak";
+import { Ikon } from "./ikon";
 import { Dialog, Saklar } from "./kecil";
 import { useStore, type Akun } from "@/lib/store";
 
@@ -16,7 +17,7 @@ const kirim = async (url: string, isi: object) => {
 function Bingkai({ judul, ket, kembali, children }: { judul: string; ket: string; kembali: () => void; children: React.ReactNode }) {
   return (
     <div className="gerbang">
-      <div className="kiri"><Rpg n="nagaPerisai" size={240} className="segel" /><h1>{judul}</h1><p>{ket}</p></div>
+      <div className="kiri malam"><Adegan id="gerbang-naga" kosong bara /><span className="segel" /><h1>{judul}</h1><p>{ket}</p></div>
       <div className="kanan"><button className="btn kembali" onClick={kembali}><ArrowLeft size={18} aria-hidden />Kembali</button>{children}</div>
     </div>
   );
@@ -137,7 +138,7 @@ export function PanelAkun() {
   if (koneksi.mode !== "sheets") return null;
   const pemilik = akun.id === "pemilik";
   return (
-    <Bagian judul="Akun" ikon="gembok" nada="merah" urut={5}>
+    <Bagian judul="Akun" ikon="kunci" nada="merah" urut={5}>
       <p><b>{settings?.nama || akun.nama || "Petualang"}</b>{pemilik ? ", pengelola" : `, ${akun.email}`}</p>
       <p className="muted">{pemilik ? "PIN pengelola diganti lewat APP_PIN di Vercel, lalu deploy ulang." : "Mau ganti PIN? Keluar, pilih Lupa PIN, lalu verifikasi emailmu."}</p>
       <div className="baris"><TombolKeluar /></div>

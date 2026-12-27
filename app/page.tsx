@@ -1,28 +1,27 @@
 "use client";
-import { BatteryLow, BriefcaseBusiness, CalendarClock, ChevronLeft, ChevronRight, Info, Minus, Moon, Pencil, Plus, Thermometer, Undo2 } from "lucide-react";
+import { BatteryLow, BriefcaseBusiness, CalendarClock, ChevronLeft, ChevronRight, Info, Minus, Moon, Pencil, Play, Plus, Thermometer, Undo2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bagian, Spanduk } from "@/components/bagian";
 import { CatatAktivitas } from "@/components/aktivitas";
-import { Rpg } from "@/components/ikon";
+import { Ikon } from "@/components/ikon";
 import { Bulat, Dialog, Kertas } from "@/components/kecil";
 import { PetaQuest } from "@/components/lintasan";
 import { KartuBos } from "@/components/petualang";
 import { UbahHari } from "@/components/penyunting";
+import { CatatanVariasi, Panggung, tempo } from "@/components/peraga";
+import { RASA, Sesi } from "@/components/sesi";
 import { Timer } from "@/components/timer";
+import { Adegan, GerakLatihan, Tokoh } from "@/components/gerak";
+import { peraga } from "@/lib/aset";
+import { useTampilan } from "@/lib/tampilan";
 import { AMBANG, HARI, MENIT_TAMBAHAN, addDays, bisaTukar, caraLatihan, dow, durasi, hari, itemKebiasaan, itemLatihan, itemTambahan, jenisHari, latihan as definisi, menitTambahan, mingguKe, mingguRingan, minggu, pace, persen, segmen, senin, status, tanggal, teksTarget, type Status } from "@/lib/engine";
 import { JENIS } from "@/lib/program";
 import { KISAH, XP, bosMinggu, hadiahHari, ikonItem, xpItem } from "@/lib/rpg";
 import { useApp } from "@/lib/store";
-import type { Item, Rasa } from "@/lib/types";
+import type { Item } from "@/lib/types";
 
 const KET: Record<Status, string> = { capai: "tercapai", sebagian: "sebagian", istirahat: "istirahat", netral: "istirahat, belum dicentang", lewat: "terlewat", nanti: "belum", luar: "sebelum mulai" };
-const RASA: { id: Rasa; nama: string; ket: string }[] = [
-  { id: "ringan", nama: "Ringan", ket: "Naik lebih cepat" },
-  { id: "pas", nama: "Pas", ket: "Naik bertahap" },
-  { id: "berat", nama: "Berat", ket: "Ulangi dulu" },
-];
-
 export default function HariIni() {
   const { settings: s, logs, today, aksi, rpg } = useApp();
   const [pilih, setPilih] = useState<string | null>(null);
@@ -31,7 +30,7 @@ export default function HariIni() {
   const [dlgIstirahat, setDlg] = useState(false);
   const [ubah, setUbah] = useState<{ buka?: string } | null>(null);
   const [catat, setCatat] = useState<{ item?: Item } | null>(null);
-  const [pesta, setPesta] = useState(0);
+  const [pesta, setPesta] = useState(0), [sesi, setSesi] = useState(false);
 
   const log = useMemo(() => hari(s, logs, date), [s, logs, date]);
   const latihan = itemLatihan(log), biasa = itemKebiasaan(log), ekstra = itemTambahan(log);
@@ -55,7 +54,7 @@ export default function HariIni() {
   return (
     <>
       <Kertas tampil={pesta} />
-      <Spanduk adegan="quest">
+      <Spanduk adegan={kisah.adegan} ikut>
         <p className="muted">{s.nama ? `Halo, ${s.nama}. ` : ""}{HARI[dow(date)]}, {tanggal(date)}</p>
         <h1>{kisah.judul}</h1>
         <p>{kisah.cerita}</p>
@@ -63,6 +62,13 @@ export default function HariIni() {
           {kapan} {JENIS[log.type].nama.toLowerCase()}. {rest ? "Tidur cukup dan makan yang baik." : `${latihan.length} langkah, sekitar ${mnt} menit.`}
           {" "}Minggu ke-{Math.max(1, mingguKe(s, date))}{ringan ? ", minggu ringan: volume diturunkan supaya badan pulih." : "."}
         </p>
+        {date <= today && (
+          <div className="baris">
+            {rest ? <button className="btn utama besar" onClick={() => latihan[0] && aksi.centang(date, latihan[0].id)}><Ikon n="api-unggun" size={26} />{p ? "Batalkan centang istirahat" : "Catat istirahat hari ini"}</button>
+              : p < 1 ? <button className="btn utama besar" onClick={() => setSesi(true)}><Play size={20} fill="currentColor" aria-hidden />{n ? "Lanjutkan sesi" : "Mulai sesi"}</button>
+              : <span className="lulus"><Ikon n="piala" size={34} />Semua latihan selesai</span>}
+          </div>
+        )}
       </Spanduk>
 
       <div className="bagian nada-emas minggu"><div className="pekan-nav">
@@ -77,7 +83,7 @@ export default function HariIni() {
           return (
             <button key={d} className={d === today ? "ini" : ""} aria-pressed={d === date} onClick={() => setPilih(d === today ? null : d)}
               aria-label={`${HARI[dow(d)]}, ${JENIS[jenis].nama}, ${KET[st]}`}>
-              <span className={`tanda ${st}`}><Rpg n={KISAH[jenis].ikon} size={17} /></span>
+              <span className={`tanda ${st}`}><Ikon n={KISAH[jenis].ikon} size={20} polos /></span>
               {HARI[dow(d)].slice(0, 3)}
             </button>
           );
@@ -87,15 +93,16 @@ export default function HariIni() {
 
       <div className="dua">
         <aside className="sisi">
-          <PetaQuest langkah={latihan.length} selesai={n} pahlawan={s.pahlawan} tujuan={bos.monster.id} warna={bos.monster.warna} istirahat={rest}
+          <Bagian judul={bos.mulai < senin(today) ? "Monster minggu itu" : "Monster minggu ini"} ikon="tengkorak-mahkota" className="duel dulu" nada="merah"><KartuBos key={bos.mulai} bos={bos} adegan={kisah.adegan} lewat={bos.mulai < senin(today)} /></Bagian>
+          <PetaQuest langkah={latihan.length} selesai={n} pahlawan={s.pahlawan} tujuan={bos.monster.id} istirahat={rest}
             label={rest ? `Berkemah di api unggun, ${p ? "sudah dihitung" : "belum dicentang"}` : `Peta quest: ${n} dari ${latihan.length} langkah selesai`}>
             {rest ? <strong style={{ fontSize: "1.15rem" }}>{p ? "Istirahat dihitung" : "Waktunya berkemah"}</strong>
               : <><strong className="num">{n}/{latihan.length}</strong><span>{p === 1 ? "Quest tuntas" : p < AMBANG && menitTambahan(log) >= MENIT_TAMBAHAN ? "Tercapai lewat quest sampingan" : p >= AMBANG ? "Quest tercapai" : n ? `${Math.ceil(latihan.length * AMBANG) - n} lagi untuk tercapai` : "Mulai dari tenda"}</span></>}
           </PetaQuest>
-          <Bagian judul={bos.mulai < senin(today) ? "Monster minggu itu" : "Monster minggu ini"} ikon="tengkorak" nada="merah"><KartuBos key={bos.mulai} bos={bos} lewat={bos.mulai < senin(today)} /></Bagian>
-          <Bagian judul="Catatan perjalanan" ikon="kompas" nada="hijau">
+          <Bagian judul="Catatan perjalanan" ikon="kompas" nada="hijau" className="perjalanan">
             <dl className="tiga"><div><dt>Beruntun</dt><dd className="num">{r.kini}</dd></div><div><dt>Latihan minggu ini</dt><dd className="num">{m.capai}</dd></div><div><dt>Istirahat minggu ini</dt><dd className="num">{m.istirahat}</dd></div></dl>
             {dapat.xp > 0 && <p>{date === today ? "Hari ini" : "Hari itu"} memberimu {dapat.xp} XP{dapat.emas ? ` dan ${dapat.emas} emas` : ""}.</p>}
+            <div className="layar jaga malam"><Adegan id="gerbang-naga" kosong bara /><Tokoh jenis="pahlawan" id={s.pahlawan} aksi={p === 1 && !rest ? "menang" : rest ? "istirahat" : "diam"} balik /></div>
           </Bagian>
         </aside>
 
@@ -123,7 +130,7 @@ export default function HariIni() {
               {date > today && <p className="muted" style={{ marginTop: 14 }}>Bisa dicentang mulai {HARI[dow(date)]}. Targetnya bisa berubah mengikuti latihan sebelumnya.</p>}
               {date <= today && (
                 <div className="aksi2">
-                  <button className="btn" onClick={() => setCatat({})}><Rpg n="peta" size={20} />Catat aktivitas lain</button>
+                  <button className="btn" onClick={() => setCatat({})}><Ikon n="peta" size={20} />Catat aktivitas lain</button>
                   {!rest && <button className="btn sihir" onClick={() => setDlg(true)}><Moon size={18} aria-hidden />Istirahat seharian</button>}
                 </div>
               )}
@@ -133,7 +140,7 @@ export default function HariIni() {
                   <ul className="daftar">
                     {ekstra.map((i) => (
                       <li key={i.id}>
-                        <div className="ekstra"><span className="bingkai"><Rpg n={ikonItem(i.id)} size={24} /></span><span><b>{i.label}</b><small className="num">{i.target}{pace(i) && `, ${pace(i)}`}{!i.done && " (tidak dihitung, centangnya dilepas di spreadsheet)"}</small></span></div>
+                        <div className="ekstra"><span className="bingkai"><Ikon n={ikonItem(i.id, i.label)} size={24} /></span><span><b>{i.label}</b><small className="num">{i.target}{pace(i) && `, ${pace(i)}`}{!i.done && " (tidak dihitung, centangnya dilepas di spreadsheet)"}</small></span></div>
                         <button className="ikon" onClick={() => setCatat({ item: i })} aria-label={`Ubah ${i.label}`}><Pencil size={19} aria-hidden /></button>
                       </li>
                     ))}
@@ -141,7 +148,7 @@ export default function HariIni() {
                 </Bagian>
               )}
 
-              {biasa.length > 0 && <Bagian judul="Ramuan harian" ikon="ramuan" nada="ungu" ket="Kebiasaan sehat yang menjaga tenagamu."><Daftar ramuan items={biasa} date={date} buka={setRinci} /></Bagian>}
+              {biasa.length > 0 && <Bagian judul="Ramuan harian" ikon="mangkuk-sayur" nada="ungu" ket="Kebiasaan sehat yang menjaga tenagamu."><Daftar ramuan items={biasa} date={date} buka={setRinci} /></Bagian>}
               <Catatan key={date} awal={log.catatan} simpan={(v) => aksi.catat(date, v)} />
             </motion.div>
           </AnimatePresence>
@@ -149,6 +156,7 @@ export default function HariIni() {
       </div>
 
       {itemRinci && <Rinci key={itemRinci.id} item={itemRinci} date={date} ubah={() => { setUbah({ buka: itemRinci.id }); setRinci(null); }} tutup={() => setRinci(null)} />}
+      {sesi && <Sesi key={date} date={date} adegan={kisah.adegan} tutup={() => setSesi(false)} />}
       {ubah && <UbahHari date={date} awalBuka={ubah.buka} tutup={() => setUbah(null)} />}
       {catat && <CatatAktivitas date={date} item={catat.item} tutup={() => setCatat(null)} />}
       {dlgIstirahat && <Istirahat date={date} tutup={() => setDlg(false)} />}
@@ -157,13 +165,15 @@ export default function HariIni() {
 }
 
 function Daftar({ items, date, buka, rest, ramuan }: { items: Item[]; date: string; buka: (id: string) => void; rest?: boolean; ramuan?: boolean }) {
-  const { aksi, today } = useApp();
+  const { aksi, today } = useApp(), { peraga: mode } = useTampilan();
+  // Latihan berikutnya diperagakan bergerak, yang lain cukup posenya.
+  const giliran = date <= today ? items.find((i) => !i.done)?.id : undefined;
   return (
     <ul className={`daftar ${rest || ramuan ? "sihir-baris" : ""}`}>
       {items.map((i) => (
         <li key={i.id}>
           <button className="cek" role="checkbox" aria-checked={i.done} disabled={date > today} onClick={() => aksi.centang(date, i.id)}>
-            <Bulat on={i.done} rumput={rest || ramuan} /><span className="bingkai"><Rpg n={ikonItem(i.id)} size={26} /></span><span className="isi"><b><span className="coret">{i.label}</span></b><small>{i.target}</small></span><span className="xp">+{xpItem(i.id)} XP</span>
+            <Bulat on={i.done} /><span className="bingkai">{(() => { const g = mode === "tanpa" ? null : peraga(i.id, i.label); return g && mode === "hidup" && i.id === giliran ? <GerakLatihan id={g} durasi={tempo(g)} /> : <Ikon n={ikonItem(i.id, i.label)} size="100%" polos={mode === "tanpa"} />; })()}</span><span className="isi"><b><span className="coret">{i.label}</span></b><small>{i.target}</small></span><span className="xp">+{xpItem(i.id)} XP</span>
           </button>
           <button className="ikon" onClick={() => buka(i.id)} aria-label={`Cara dan timer ${i.label}`}><Info size={21} aria-hidden /></button>
         </li>
@@ -175,7 +185,7 @@ function Daftar({ items, date, buka, rest, ramuan }: { items: Item[]; date: stri
 function Catatan({ awal, simpan }: { awal: string; simpan: (v: string) => void }) {
   const [v, setV] = useState(awal);
   return (
-    <Bagian judul="Catatan petualang" ikon="pena" nada="hijau"><div className="field">
+    <Bagian judul="Catatan petualang" ikon="gulungan" nada="hijau"><div className="field">
       <label htmlFor="catatan" className="sr">Catatan</label>
       <textarea id="catatan" value={v} maxLength={500} onChange={(e) => setV(e.target.value)} onBlur={() => v !== awal && simpan(v)} placeholder="Misalnya: lutut kiri agak pegal" />
     </div></Bagian>
@@ -183,13 +193,16 @@ function Catatan({ awal, simpan }: { awal: string; simpan: (v: string) => void }
 }
 
 function Rinci({ item, date, tutup, ubah }: { item: Item; date: string; tutup: () => void; ubah: () => void }) {
-  const { settings: s, aksi, today } = useApp();
+  const { settings: s, logs, aksi, today } = useApp();
+  const g = peraga(item.id, item.label);
   const l = definisi(s, item.id), cara = caraLatihan(s, item.id);
   const seg = useMemo(() => segmen(s, { ...item, done: false }), [s, item.id, item.lv, item.target, date]); // eslint-disable-line react-hooks/exhaustive-deps
   const lanjut = l && item.lv !== null ? l.tangga[item.lv + 1] : null;
   return (
     <Dialog judul={item.label} tutup={tutup}>
+      {g && <Panggung id={g} adegan={KISAH[hari(s, logs, date).type].adegan} />}
       <p style={{ fontSize: "1.15rem", fontWeight: 600 }}>{item.target}</p>
+      {g && <CatatanVariasi id={g} nama={item.label} />}
       {seg && date <= today && <Timer key={item.target} segmen={seg} selesai={() => aksi.centang(date, item.id, true)} />}
       {cara.length > 0 && <ol>{cara.map((c) => <li key={c}>{c}</li>)}</ol>}
       {l && item.lv !== null && (

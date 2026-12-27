@@ -48,6 +48,12 @@ Setelah itu buka **Settings > Environment Variables** di proyek Vercel dan isi:
 
 Lalu deploy ulang (`npx vercel --prod`, atau tombol **Redeploy**). Buka alamatnya, tekan **Mulai dan masuk**, masukkan PIN, selesai.
 
+## Sesi, peraga, dan gambar
+
+- **Mulai sesi** di halaman Quest memandu latihan satu per satu: peraga, hitungan set, waktu istirahat, lalu centang otomatis.
+- **Kitab** berisi 22 peraga latihan dengan tempo yang bisa diatur, delapan pahlawan, dua belas monster, benda, dan tempat.
+- **Atur > Gambar dan tokoh** mengatur apa saja yang tampil dan bergerak. Pilihannya disimpan per perangkat.
+
 ## Akun untuk orang lain
 
 - Orang lain membuka alamat yang sama, menekan **Buat PIN baru**, mengisi email, lalu memasukkan kode 6 angka yang dikirim ke email itu. PIN-nya dibuat otomatis dan hanya tampil sekali.
@@ -121,4 +127,4 @@ Halaman **Dasbor** menampilkan angka penting, XP mingguan, pembagian sesi, atrib
 
 ## Kredit
 
-Ikon dari [game-icons.net](https://game-icons.net) oleh Lorc, Delapouite, dan kontributor, lisensi [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Kredit ini juga tampil di halaman Atur; pertahankan kalau aplikasinya dibagikan.
+Gambar tokoh, monster, latihan, benda, dan pemandangan berasal dari paket "Elemen Kesatria" dan tersimpan di `public/aset`. Nama dan daftarnya ada di `lib/aset.ts`. Strip gerakan berisi frame mendatar: pahlawan dan monster 340 × 340, latihan 300 × 300.

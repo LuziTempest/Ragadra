@@ -2,9 +2,9 @@
  * Mode luring. Yang disimpan hanya tampilan aplikasi (halaman, skrip, huruf, ikon).
  * Data latihan dan /api tidak pernah masuk ke sini.
  */
-const CACHE = "ragadra-v1";
-const HALAMAN = ["/", "/jadwal", "/progres", "/hadiah", "/pengaturan"];
-const ASET = ["/ikon.svg", "/icon.svg", "/ikon-192.png", "/ikon-512.png"];
+const CACHE = "ragadra-v2", GAMBAR = "ragadra-gambar-v1";
+const HALAMAN = ["/", "/jadwal", "/progres", "/kitab", "/hadiah", "/pengaturan"];
+const ASET = ["/icon.svg", "/ikon-192.png", "/ikon-512.png"];
 const ASET_BUILD = /\/_next\/static\/[^"'\\\s)<>]+/g;
 
 /** Mengambil versi terbaru semua halaman beserta berkas yang dipakainya, lalu membuang yang lama. */
@@ -44,10 +44,18 @@ async function segarkan() {
 
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(segarkan()); });
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== CACHE && k !== GAMBAR) await caches.delete(k);
   await self.clients.claim();
 })()));
-self.addEventListener("message", (e) => { if (e.data === "segarkan") e.waitUntil(segarkan().catch(() => {})); });
+/** Mengunduh gambar satu per satu, tanpa mengulang yang sudah ada. */
+async function simpanGambar(daftar) {
+  const c = await caches.open(GAMBAR);
+  for (const u of daftar) if (typeof u === "string" && u.startsWith("/aset/") && !(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); }
+}
+self.addEventListener("message", (e) => {
+  if (e.data === "segarkan") e.waitUntil(segarkan().catch(() => {}));
+  if (Array.isArray(e.data?.gambar)) e.waitUntil(simpanGambar(e.data.gambar).catch(() => {}));
+});
 
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);
@@ -62,6 +70,17 @@ self.addEventListener("fetch", (e) => {
       } catch {
         return ada ?? (await c.match("/")) ?? Response.error();
       }
+    })());
+    return;
+  }
+  if (u.pathname.startsWith("/aset/")) {
+    // Gambar yang pernah dilihat tetap tampil tanpa internet.
+    e.respondWith((async () => {
+      const c = await caches.open(GAMBAR), ada = await c.match(u.pathname);
+      if (ada) return ada;
+      const j = await fetch(r);
+      if (j.ok && j.status === 200) e.waitUntil(c.put(u.pathname, j.clone()));
+      return j;
     })());
     return;
   }

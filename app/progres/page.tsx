@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Rpg, type NamaIkon } from "@/components/ikon";
+import { Ikon, type NamaIkon } from "@/components/ikon";
 import { ikonItem } from "@/lib/rpg";
 import { Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -39,15 +39,15 @@ export default function Progres() {
     { ikon: "bintang", nama: "Total XP", nilai: rpg.xp.toLocaleString("id-ID"), ket: `${rpg.perlu - rpg.sisa} lagi naik level` },
     { ikon: "koin", nama: "Emas", nilai: rpg.emas.toLocaleString("id-ID"), ket: `${rpg.emasTotal.toLocaleString("id-ID")} sepanjang waktu` },
     { ikon: "api", nama: "Beruntun", nilai: String(r.kini), ket: `Terpanjang ${r.terbaik} hari` },
-    { ikon: "pedang", nama: "Hari latihan", nilai: String(st.filter((x) => x === "capai").length), ket: `${kini.capai} minggu ini` },
-    { ikon: "apiUnggun", nama: "Hari istirahat", nilai: String(st.filter((x) => x === "istirahat").length), ket: `${kini.istirahat} minggu ini` },
+    { ikon: "pedang-silang", nama: "Hari latihan", nilai: String(st.filter((x) => x === "capai").length), ket: `${kini.capai} minggu ini` },
+    { ikon: "api-unggun", nama: "Hari istirahat", nilai: String(st.filter((x) => x === "istirahat").length), ket: `${kini.istirahat} minggu ini` },
   ];
 
   return (
     <>
-      <Spanduk adegan="progres"><h1>Dasbor Petualangan</h1><p>Latihan dan istirahat sama-sama dihitung. Bolong satu hari tidak memutus rentetan, dua hari berturut-turut memutus.</p></Spanduk>
-      {kosong && <p className="kabar-kosong"><Rpg n="gulungan" size={26} />Diagram masih kosong dan mulai terisi sejak centang pertamamu. <Link href="/">Buka quest hari ini</Link></p>}
-      <dl className="kpi">{kpi.map((k) => <div key={k.nama}><span className="bingkai"><Rpg n={k.ikon} size={28} /></span><dt>{k.nama}</dt><dd className="num">{k.nilai}</dd><dd className="ket">{k.ket}</dd></div>)}</dl>
+      <Spanduk adegan="gerbang-naga"><h1>Dasbor Petualangan</h1><p>Latihan dan istirahat sama-sama dihitung. Bolong satu hari tidak memutus rentetan, dua hari berturut-turut memutus.</p></Spanduk>
+      {kosong && <p className="kabar-kosong"><Ikon n="gulungan" size={26} />Diagram masih kosong dan mulai terisi sejak centang pertamamu. <Link href="/">Buka quest hari ini</Link></p>}
+      <dl className="kpi">{kpi.map((k) => <div key={k.nama}><span className="bingkai"><Ikon n={k.ikon} size={28} /></span><dt>{k.nama}</dt><dd className="num">{k.nilai}</dd><dd className="ket">{k.ket}</dd></div>)}</dl>
 
       <div className="grafik">
         <div className="lebar tiga-panel">
@@ -55,7 +55,7 @@ export default function Progres() {
           <Bagian judul="Pembagian sesi" ikon="perisai" nada="merah" ket="Sejak hari pertama">
             <Donat satuan="sesi" data={[{ nama: "Kekuatan", n: bagi.kekuatan, warna: "var(--d-emas)" }, { nama: "Kardio", n: bagi.kardio, warna: "var(--d-merah)" }, { nama: "Istirahat dan pulih", n: bagi.pulih, warna: "var(--d-ungu)" }, { nama: "Quest sampingan", n: bagi.sampingan, warna: "var(--d-hijau)" }]} />
           </Bagian>
-          <Bagian judul="Atribut petualang" ikon="ksatria" nada="ungu" ket="28 hari terakhir"><Radar data={atr} /><Tabel kepala={["Atribut", "Nilai", "100 berarti"]} baris={atr.map((x) => [x.nama, x.nilai, x.ket])} /></Bagian>
+          <Bagian judul="Atribut petualang" ikon="helm" nada="ungu" ket="28 hari terakhir"><Radar data={atr} /><Tabel kepala={["Atribut", "Nilai", "100 berarti"]} baris={atr.map((x) => [x.nama, x.nilai, x.ket])} /></Bagian>
         </div>
 
         <Bagian judul="Jejak harian" ikon="kompas" nada="emas">
@@ -63,13 +63,13 @@ export default function Progres() {
           <p className="legenda"><span><i style={{ background: "var(--h3)" }} />Latihan tercapai</span><span><i style={{ background: "var(--h2)" }} />Sebagian</span><span><i style={{ background: "var(--ungu)" }} />Istirahat</span><span><i style={{ boxShadow: "inset 0 0 0 2px var(--miss)" }} />Terlewat</span></p>
           <Tabel kepala={["Tanggal", "Status"]} baris={() => Object.keys(logs).sort().reverse().map((d) => [tanggal(d, { weekday: "long", day: "numeric", month: "long" }), { capai: "Latihan tercapai", sebagian: "Sebagian", istirahat: "Istirahat", netral: "Istirahat, tidak dihitung", lewat: "Terlewat", nanti: "Belum", luar: "" }[status(s, logs, d, today)]])} />
         </Bagian>
-        <Bagian judul="Hari yang dihitung" ikon="kastil" nada="ungu">
+        <Bagian judul="Hari yang dihitung" ikon="menara" nada="ungu">
           <p className="legenda"><span><i style={{ background: "var(--emas)" }} />Latihan</span><span><i style={{ background: "var(--ungu)" }} />Istirahat, maksimal 3</span></p>
           <HariPerMinggu data={mg} />
           <Tabel kepala={["Minggu mulai", "Latihan", "Istirahat", "Terlewat"]} baris={[...mg].reverse().map((m) => [tanggal(m.mulai), m.capai, m.istirahat, m.lewat])} />
         </Bagian>
 
-        <Bagian lebar judul="Tangga latihan" ikon="gunung" nada="emas">
+        <Bagian lebar judul="Tangga latihan" ikon="sasaran" nada="emas">
           <p className="muted">Setiap anak tangga menambah repetisi, set, atau berganti ke gerakan yang lebih sulit.</p>
           {pilih ? <>
             <div className="chips" role="group" aria-label="Pilih latihan">{ada.map((l) => <button key={l.id} aria-pressed={l.id === pilih} onClick={() => setId(l.id)}>{l.nama}</button>)}</div>
@@ -78,8 +78,8 @@ export default function Progres() {
           </> : <p className="kosong">Muncul setelah latihan pertama selesai.</p>}
         </Bagian>
 
-        <Bagian judul="Hari terkuat" ikon="kastil" ket="Seberapa sering tiap hari tercapai"><BatangHari data={hr} /></Bagian>
-        <Bagian judul="Menit aerobik" ikon="sepatu" nada="hijau">
+        <Bagian judul="Hari terkuat" ikon="menara" ket="Seberapa sering tiap hari tercapai"><BatangHari data={hr} /></Bagian>
+        <Bagian judul="Menit aerobik" ikon="sepatu-bersayap" nada="hijau">
           <p className="muted">{kurang > 0 ? `Kurang ${kurang} menit lagi ke 150 menit minggu ini.` : "Target WHO 150 menit minggu ini tercapai."} Aktivitas berat seperti lari dihitung dua kali lipat.</p>
           <MenitAerobik data={mg} />
           <Tabel kepala={["Minggu mulai", "Menit"]} baris={[...mg].reverse().map((m) => [tanggal(m.mulai), m.menit])} />
@@ -90,7 +90,7 @@ export default function Progres() {
             <ul className="daftar">
               {ekstra.slice(0, semua ? undefined : 5).map((x) => (
                 <li key={x.date + x.item.id}>
-                  <div className="ekstra"><span className="bingkai"><Rpg n={ikonItem(x.item.id)} size={24} /></span><span><b>{x.item.label}</b><small className="num">{tanggal(x.date, { weekday: "long", day: "numeric", month: "long" })}. {x.item.target}{pace(x.item) && `, ${pace(x.item)}`}</small></span></div>
+                  <div className="ekstra"><span className="bingkai"><Ikon n={ikonItem(x.item.id, x.item.label)} size={24} /></span><span><b>{x.item.label}</b><small className="num">{tanggal(x.date, { weekday: "long", day: "numeric", month: "long" })}. {x.item.target}{pace(x.item) && `, ${pace(x.item)}`}</small></span></div>
                   <button className="ikon" onClick={() => setCatat(x)} aria-label={`Ubah ${x.item.label}, ${tanggal(x.date)}`}><Pencil size={19} aria-hidden /></button>
                 </li>
               ))}

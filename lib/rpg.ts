@@ -1,4 +1,4 @@
-import type { NamaIkon } from "@/components/ikon";
+import { peraga, type IdAdegan, type IdBenda, type IdMonster, type IdPahlawan, type NamaIkon } from "./aset";
 import { AMBANG, MENIT_TAMBAHAN, addDays, bacaKm, hariPertama, itemKebiasaan, itemLatihan, itemTambahan, bacaMenit, menitTambahan, mingguRingan, persen, rentetan, senin, status } from "./engine";
 import type { Jenis, Logs, Settings } from "./types";
 
@@ -9,34 +9,45 @@ import type { Jenis, Logs, Settings } from "./types";
 export const XP = { latihan: 10, kebiasaan: 5, hari: 30, istirahat: 60, perMenit: 1, maksTambahan: 60, bos: 80 };
 export const EMAS = { hari: 25, istirahat: 25, bos: 100, level: 50 };
 
-export type Pahlawan = "ksatria" | "penyihir" | "pemanah" | "barbar";
-export const PAHLAWAN: Record<Pahlawan, { nama: string; ket: string }> = {
-  ksatria: { nama: "Ksatria", ket: "Teguh dan disiplin" },
-  penyihir: { nama: "Penyihir", ket: "Tenang dan penuh strategi" },
-  pemanah: { nama: "Pemanah", ket: "Lincah dan tahan jauh" },
-  barbar: { nama: "Barbar", ket: "Kuat dan pantang mundur" },
+export type Pahlawan = IdPahlawan;
+export const PAHLAWAN: Record<Pahlawan, { nama: string; tokoh: string; ket: string }> = {
+  ksatria: { nama: "Ksatria", tokoh: "Ardan", ket: "Teguh dan disiplin" },
+  penyihir: { nama: "Penyihir", tokoh: "Eldra", ket: "Tenang dan penuh strategi" },
+  pemanah: { nama: "Pemanah", tokoh: "Sylwen", ket: "Lincah dan tahan jauh" },
+  barbar: { nama: "Barbar", tokoh: "Brogan", ket: "Kuat dan pantang mundur" },
+  pemburu: { nama: "Pemburu", tokoh: "Rowan", ket: "Sabar mengejar target" },
+  paladin: { nama: "Paladin", tokoh: "Aurelia", ket: "Menjaga janji setiap hari" },
+  bayangan: { nama: "Bayangan", tokoh: "Nyx", ket: "Cepat dan tanpa suara" },
+  tabib: { nama: "Tabib", tokoh: "Mirelle", ket: "Pandai memulihkan diri" },
 };
 
 /** Kisah untuk setiap jenis latihan. Nama latihannya sendiri tetap ditulis apa adanya. */
-export const KISAH: Record<Jenis, { judul: string; cerita: string; ikon: NamaIkon }> = {
-  rumahan: { judul: "Barak Ksatria", cerita: "Tempa tenagamu sebelum gerbang kastil dibuka.", ikon: "ksatria" },
-  kalistenik: { judul: "Menara Pencuri", cerita: "Panjat menara hanya dengan tubuhmu sendiri.", ikon: "pencuri" },
-  jogging: { judul: "Jalur Hutan Pinus", cerita: "Antar pesan ke desa seberang sebelum gelap.", ikon: "pemanah" },
-  boxing: { judul: "Arena Duel", cerita: "Lawan bayanganmu, ronde demi ronde.", ikon: "barbar" },
-  pemulihan: { judul: "Pondok Penyihir", cerita: "Racik ramuan pemulih untuk perjalanan berikutnya.", ikon: "penyihir" },
-  istirahat: { judul: "Api Unggun", cerita: "Petualang hebat tahu kapan harus berkemah.", ikon: "apiUnggun" },
+export const KISAH: Record<Jenis, { judul: string; cerita: string; ikon: IdBenda; adegan: IdAdegan }> = {
+  rumahan: { judul: "Barak Ksatria", cerita: "Tempa tenagamu sebelum gerbang kastil dibuka.", ikon: "palu", adegan: "barak" },
+  kalistenik: { judul: "Menara Pencuri", cerita: "Panjat menara hanya dengan tubuhmu sendiri.", ikon: "menara", adegan: "menara" },
+  jogging: { judul: "Jalur Hutan Pinus", cerita: "Antar pesan ke desa seberang sebelum gelap.", ikon: "sepatu-bersayap", adegan: "hutan-pinus" },
+  boxing: { judul: "Arena Duel", cerita: "Lawan bayanganmu, ronde demi ronde.", ikon: "sarung-tangan", adegan: "arena" },
+  pemulihan: { judul: "Pondok Penyihir", cerita: "Racik ramuan pemulih untuk perjalanan berikutnya.", ikon: "ramuan-tenaga", adegan: "pondok-penyihir" },
+  istirahat: { judul: "Api Unggun", cerita: "Petualang hebat tahu kapan harus berkemah.", ikon: "api-unggun", adegan: "api-unggun" },
 };
 
-export interface Monster { id: NamaIkon; nama: string; kisah: string; warna: string }
+export interface Monster { id: IdMonster; nama: string; kisah: string; warna: string }
 export const MONSTER: Monster[] = [
   { id: "goblin", nama: "Goblin Pemalas", kisah: "Berbisik: besok saja latihannya.", warna: "#7fb04f" },
   { id: "kerangka", nama: "Kerangka Kaku", kisah: "Sendinya berderit karena lupa peregangan.", warna: "#d9cbb0" },
   { id: "golem", nama: "Golem Rebahan", kisah: "Berat digerakkan, apalagi dari kasur.", warna: "#c08a5a" },
   { id: "mimik", nama: "Mimik Penggoda", kisah: "Menyamar jadi satu episode lagi.", warna: "#d9654f" },
   { id: "naga", nama: "Naga Begadang", kisah: "Penguasa malam yang mencuri waktu tidur.", warna: "#e0523f" },
+  { id: "minotaur", nama: "Minotaur Ngambek", kisah: "Menyeruduk setiap niat bangun pagi.", warna: "#c0643f" },
+  { id: "ratu-laba", nama: "Ratu Laba-laba Layar", kisah: "Jaringnya: gulir sebentar, tahu-tahu dua jam.", warna: "#a67be0" },
+  { id: "serigala", nama: "Serigala Nanti Malam", kisah: "Melolong: olahraganya nanti malam saja.", warna: "#8fa3c8" },
+  { id: "kesatria-hampa", nama: "Kesatria Hampa", kisah: "Membisikkan bahwa usahamu tidak ada gunanya.", warna: "#9a7ad8" },
+  { id: "griffin", nama: "Griffin Tergesa", kisah: "Selalu menyuruhmu melewatkan pemanasan.", warna: "#d99a4a" },
+  { id: "raja-lich", nama: "Raja Lich Penunda", kisah: "Sudah menunda selama seribu tahun.", warna: "#58c8b4" },
   // Minggu ringan mendapat lawan yang ringan juga.
   { id: "lendir", nama: "Lendir Santai", kisah: "Minggu ringan: cukup dihadapi pelan-pelan.", warna: "#6cc3b0" },
 ];
+const BERAT = MONSTER.length - 1;
 
 export interface Hadiah { xp: number; emas: number }
 /** XP dan emas untuk satu hari. */
@@ -77,7 +88,9 @@ export function bosMinggu(s: Settings, logs: Logs, mulai: string, today: string,
   // Minggu pertama yang dimulai di tengah jalan mendapat monster dengan HP lebih kecil.
   const maks = 20 * Math.max(1, Math.min(5, hari));
   const ke = Math.max(0, Math.round((Date.parse(mulai) - Date.parse(senin(s.startDate))) / 6048e5));
-  return { monster: MONSTER[mingguRingan(s, mulai) ? 5 : ke % 6 % 5], mulai, hp: Math.max(0, maks - kena), maks, kalah: kena >= maks, peringkat: Math.floor(ke / 6) + 1 };
+  // Minggu ringan (tiap minggu keenam) tidak memajukan giliran monster lain.
+  const ringan = mingguRingan(s, mulai), giliran = ke - Math.floor(ke / 6);
+  return { monster: MONSTER[ringan ? BERAT : giliran % BERAT], mulai, hp: Math.max(0, maks - kena), maks, kalah: kena >= maks, peringkat: Math.floor(ringan ? ke / 6 : giliran / BERAT) + 1 };
 }
 
 /* ---------- Level ---------- */
@@ -94,7 +107,8 @@ export function hitungLevel(xp: number) {
 }
 
 /* ---------- Ringkasan petualang ---------- */
-export interface Lencana { id: string; nama: string; ket: string; ikon: NamaIkon; kini: number; target: number }
+export type IdLencana = "sepatu-bot" | "tengkorak-mahkota" | "api" | "bintang" | "api-unggun" | "zirah" | "menara" | "sepatu-bersayap" | "sarung-tangan" | "peta" | "kepala-naga" | "mahkota";
+export interface Lencana { id: string; nama: string; ket: string; ikon: IdLencana; kini: number; target: number }
 export function petualang(s: Settings, logs: Logs, today: string) {
   let xp = 0, emas = 0, capai = 0, istirahat = 0, km = 0, menitExtra = 0;
   const jenis: Partial<Record<Jenis, number>> = {};
@@ -115,19 +129,19 @@ export function petualang(s: Settings, logs: Logs, today: string) {
   const lv = hitungLevel(xp);
   emas += (lv.level - 1) * EMAS.level;
   const dipakai = s.tebus.reduce((a, t) => a + t.harga, 0), r = rentetan(s, logs, today);
-  const L = (id: string, nama: string, ket: string, ikon: NamaIkon, kini: number, target: number): Lencana => ({ id, nama, ket, ikon, kini: Math.min(kini, target), target });
+  const L = (id: string, nama: string, ket: string, ikon: IdLencana, kini: number, target: number): Lencana => ({ id, nama, ket, ikon, kini: Math.min(kini, target), target });
   const lencana = [
-    L("quest1", "Langkah Pertama", "Tuntaskan 1 quest", "bot", capai, 1),
-    L("bos1", "Pembasmi Monster", "Kalahkan 1 monster mingguan", "tengkorak", menang.length, 1),
+    L("quest1", "Langkah Pertama", "Tuntaskan 1 quest", "sepatu-bot", capai, 1),
+    L("bos1", "Pembasmi Monster", "Kalahkan 1 monster mingguan", "tengkorak-mahkota", menang.length, 1),
     L("rentet7", "Api yang Menyala", "7 hari beruntun", "api", r.terbaik, 7),
     L("rentet30", "Bintang Penuntun", "30 hari beruntun", "bintang", r.terbaik, 30),
-    L("istirahat5", "Penjaga Api Unggun", "5 hari istirahat", "apiUnggun", istirahat, 5),
-    L("ksatria10", "Zirah Tempa", "10 workout rumahan", "perisai", jenis.rumahan ?? 0, 10),
-    L("menara10", "Penakluk Menara", "10 sesi kalistenik", "gantung", jenis.kalistenik ?? 0, 10),
-    L("hutan10", "Kurir Hutan", "10 sesi jogging", "sepatu", jenis.jogging ?? 0, 10),
-    L("arena10", "Juara Arena", "10 sesi shadow boxing", "tinju", jenis.boxing ?? 0, 10),
+    L("istirahat5", "Penjaga Api Unggun", "5 hari istirahat", "api-unggun", istirahat, 5),
+    L("ksatria10", "Zirah Tempa", "10 workout rumahan", "zirah", jenis.rumahan ?? 0, 10),
+    L("menara10", "Penakluk Menara", "10 sesi kalistenik", "menara", jenis.kalistenik ?? 0, 10),
+    L("hutan10", "Kurir Hutan", "10 sesi jogging", "sepatu-bersayap", jenis.jogging ?? 0, 10),
+    L("arena10", "Juara Arena", "10 sesi shadow boxing", "sarung-tangan", jenis.boxing ?? 0, 10),
     L("km42", "Peta Terbentang", "42 km tercatat", "peta", Math.floor(km), 42),
-    L("naga", "Penakluk Naga", "Kalahkan Naga Begadang", "naga", menang.some((b) => b.monster.id === "naga") ? 1 : 0, 1),
+    L("naga", "Penakluk Naga", "Kalahkan Naga Begadang", "kepala-naga", menang.some((b) => b.monster.id === "naga") ? 1 : 0, 1),
     L("quest100", "Mahkota Kerajaan", "100 quest tuntas", "mahkota", capai, 100),
   ];
   return { xp, ...lv, emas: Math.max(0, emas - dipakai), emasTotal: emas, minggu, menang, bos: bosMinggu(s, logs, senin(today), today), lencana, rentet: r, menitExtra };
@@ -141,16 +155,11 @@ export const HADIAH_AWAL = [
   { id: "alat", nama: "Beli perlengkapan olahraga", harga: 1000 },
 ];
 
-/** Ikon kecil untuk setiap baris quest. */
-const IKON_ITEM: Record<string, NamaIkon> = {
-  pemanasan: "api", jalancepat: "bot", pendinginan: "meditasi", peregangan: "meditasi", istirahat: "apiUnggun",
-  pushup: "otot", squat: "beban", jack: "lompat", crunch: "perut", punggung: "tulang", plank: "perisai",
-  tarik: "gantung", pullup: "gantung", pike: "gunung", lunge: "kaki", bridge: "kastil", legraise: "bot",
-  lompat: "lompat", shadow: "tinju", sideplank: "perisai", jog: "sepatu", jalan: "kompas",
-  h_tidur: "tidur", h_makan: "buah", h_minum: "air",
+/** Gambar kecil untuk setiap baris quest: peraga gerakannya kalau ada, kalau tidak sebuah benda. */
+const BENDA_ITEM: Record<string, NamaIkon> = { h_tidur: "ramuan-tidur", h_makan: "mangkuk-sayur", h_minum: "kantong-air", x_sepeda: "sepatu-bersayap", x_renang: "kantong-air", x_bola: "sasaran", x_badminton: "busur" };
+export const ikonItem = (id: string, nama = ""): NamaIkon => {
+  const p = peraga(id, nama);
+  return p ? `latihan-${p}` : BENDA_ITEM[id.startsWith("x_") ? id.split("_").slice(0, 2).join("_") : id] ?? (id.startsWith("h_") ? "ramuan-tenaga" : id.startsWith("x_") ? "peta" : "pedang-silang");
 };
-const IKON_AKTIVITAS: Record<string, NamaIkon> = { jogging: "sepatu", jalan: "kompas", sepeda: "roda", renang: "air", bola: "panah", badminton: "panah", boxing: "tinju", kekuatan: "beban", lain: "peta" };
-export const ikonItem = (id: string): NamaIkon =>
-  IKON_ITEM[id] ?? (id.startsWith("x_") ? IKON_AKTIVITAS[id.split("_")[1]] ?? "peta" : id.startsWith("h_") ? "mantra" : "pedang");
 /** XP yang tertulis di baris quest. */
 export const xpItem = (id: string) => (id === "istirahat" ? XP.istirahat : id.startsWith("h_") ? XP.kebiasaan : XP.latihan);

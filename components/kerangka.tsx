@@ -3,9 +3,10 @@ import { CloudAlert, CloudCheck, HardDrive, LoaderCircle } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Daftar, Masuk, TombolKeluar } from "./akun";
-import { Rpg, type NamaIkon } from "./ikon";
+import { Ikon, type NamaIkon } from "./ikon";
+import { Adegan } from "./gerak";
 import { Saklar } from "./kecil";
 import { PetaQuest } from "./lintasan";
 import { DaftarLuring } from "./pasang";
@@ -13,16 +14,18 @@ import { Kabar, KartuHero } from "./petualang";
 import { Sambutan, usePintu } from "./sambutan";
 import { JADWAL_AWAL } from "@/lib/program";
 import { HADIAH_AWAL, PAHLAWAN, type Pahlawan } from "@/lib/rpg";
-import { Penyedia, useStore } from "@/lib/store";
+import { ADEGAN, BANGUNAN, BENDA, PERAGA, TANAH } from "@/lib/aset";
+import { Penyedia, useApp, useStore } from "@/lib/store";
 import { useTampilan } from "@/lib/tampilan";
 import type { Mulai } from "@/lib/types";
 
 const MENU: { href: string; nama: string; ikon: NamaIkon }[] = [
-  { href: "/", nama: "Quest", ikon: "pedang" },
+  { href: "/", nama: "Quest", ikon: "pedang-silang" },
   { href: "/jadwal", nama: "Jurnal", ikon: "gulungan" },
-  { href: "/progres", nama: "Dasbor", ikon: "peta" },
-  { href: "/hadiah", nama: "Hadiah", ikon: "peti" },
-  { href: "/pengaturan", nama: "Atur", ikon: "roda" },
+  { href: "/progres", nama: "Dasbor", ikon: "kompas" },
+  { href: "/kitab", nama: "Kitab", ikon: "kitab" },
+  { href: "/hadiah", nama: "Hadiah", ikon: "peti-harta" },
+  { href: "/pengaturan", nama: "Atur", ikon: "roda-gigi" },
 ];
 
 export function Kerangka({ children }: { children: React.ReactNode }) {
@@ -32,7 +35,7 @@ export function Kerangka({ children }: { children: React.ReactNode }) {
 
 function Merek() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <div className="merek"><img src="/icon.svg" alt="" width={34} height={34} />Ragadra</div>;
+  return <div className="merek"><img src="/ikon-192.png" alt="" width={34} height={34} />Ragadra</div>;
 }
 
 const SUDAH = "ragadra-mulai";
@@ -73,19 +76,44 @@ function Aplikasi({ children }: { children: React.ReactNode }) {
     );
     return <Awal />;
   }
-  return <div className="shell"><Nav /><main>{children}</main><Kabar /></div>;
+  return <div className="shell"><SimpanGambar /><Nav /><main>{children}</main><Kabar /></div>;
+}
+
+/** Menyimpan gambar yang dipakai sehari-hari supaya tetap tampil tanpa internet. */
+function SimpanGambar() {
+  const { rpg, settings } = useApp(), hero = settings.pahlawan, monster = rpg.bos.monster.id;
+  const rpgLencana = useRef(rpg.lencana.map((l) => l.ikon)).current;
+  useEffect(() => {
+    const hemat = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (process.env.NODE_ENV !== "production" || hemat || !navigator.onLine) return;
+    const latihan = Object.keys(PERAGA), t = setTimeout(() => {
+      navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ gambar: [
+        ...MENU.map((m) => `/aset/ikon/${m.ikon}.svg`), ...["kotak", "segel", "sudut", "sudut-bawah", "pemisah", "cincin-perunggu", "cincin-perak", "cincin-emas"].map((b) => `/aset/bingkai/${b}.svg`),
+        ...["avatar", "diam", "serang", "pose-diam", "pose-menang", "pose-istirahat"].map((a) => `/aset/pahlawan/${hero}/${a}.webp`),
+        ...["avatar", "diam", "kena", "kalah", "pose-diam", "pose-kalah"].map((a) => `/aset/monster/${monster}/${a}.webp`),
+        "/aset/adegan/peta-quest.webp", ...latihan.map((l) => `/aset/latihan/pose-${l}.webp`),
+        ...Object.keys(ADEGAN).flatMap((a) => [0, 1, 2, 3, 4].map((i) => `/aset/adegan/${a}-${i}.webp`)),
+        // Gambar kecil di Hadiah, Kitab, dan Atur.
+        ...(["pahlawan", "monster"] as const).flatMap((j) => Object.keys(TANAH[j]).flatMap((x) => [`/aset/${j}/${x}/avatar.webp`, `/aset/${j}/${x}/pose-diam.webp`])),
+        ...rpgLencana.flatMap((l) => [`/aset/lencana/${l}.webp`, `/aset/lencana/${l}-terkunci.webp`]), ...Object.keys(ADEGAN).map((a) => `/aset/adegan/${a}.webp`), ...Object.keys(BANGUNAN).map((b) => `/aset/bangunan/${b}.webp`),
+        ...Object.keys(BENDA).map((b) => `/aset/benda/${b}.webp`), ...latihan.map((l) => `/aset/latihan/${l}.webp`),
+      ] })).catch(() => {});
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [hero, monster, rpgLencana]);
+  return null;
 }
 
 function Nav() {
   const p = usePathname();
   const { koneksi, sync, sinkron, tunggu, pernahSync } = useStore();
   const lokal = koneksi.mode === "lokal";
-  const [Ikon, judul, rinci] = lokal
+  const [Awan, judul, rinci] = lokal
     ? [HardDrive, "Di perangkat ini", "Belum tersambung ke Sheets"] as const
     : sync.status === "gagal" ? [CloudAlert, "Belum terkirim", sync.error ?? ""] as const
     : sync.status === "jalan" ? [LoaderCircle, "Menyinkronkan", ""] as const
     : [CloudCheck, !pernahSync || Object.keys(tunggu).length ? "Menunggu dikirim" : "Tersinkron", sync.terakhir ? `Pukul ${new Date(sync.terakhir).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}` : ""] as const;
-  const isi = <><Ikon size={18} className={Ikon === LoaderCircle ? "putar" : ""} aria-hidden /><span>{judul}<span className="rinci"><br />{rinci}</span></span></>;
+  const isi = <><Awan size={18} className={Awan === LoaderCircle ? "putar" : ""} aria-hidden /><span>{judul}<span className="rinci"><br />{rinci}</span></span></>;
   return (
     <nav className="nav" aria-label="Utama">
       <Merek />
@@ -95,7 +123,7 @@ function Nav() {
           <li key={href}>
             <Link href={href} aria-current={p === href ? "page" : undefined}>
               {p === href && <motion.span layoutId="pil" className="pil" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-              <Rpg n={ikon} size={24} /><span>{nama}</span>
+              <Ikon n={ikon} size={26} polos /><span>{nama}</span>
             </Link>
           </li>
         ))}
@@ -118,7 +146,12 @@ export const TITIK: { id: Mulai; nama: string; ket: string }[] = [
 export function PilihHero({ nilai, ubah }: { nilai: Pahlawan; ubah: (p: Pahlawan) => void }) {
   return (
     <div className="pilih-hero" role="group" aria-label="Pahlawan">
-      {(Object.keys(PAHLAWAN) as Pahlawan[]).map((p) => <button type="button" key={p} aria-pressed={p === nilai} onClick={() => ubah(p)}><Rpg n={p} size={48} /><b>{PAHLAWAN[p].nama}</b><small>{PAHLAWAN[p].ket}</small></button>)}
+      {(Object.keys(PAHLAWAN) as Pahlawan[]).map((p) => (
+        <button type="button" key={p} aria-pressed={p === nilai} onClick={() => ubah(p)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/aset/pahlawan/${p}/pose-${p === nilai ? "menang" : "diam"}.webp`} alt="" draggable={false} /><b>{PAHLAWAN[p].tokoh}</b><small>{PAHLAWAN[p].nama}</small>
+        </button>
+      ))}
     </div>
   );
 }
@@ -129,10 +162,11 @@ function Awal() {
   const [nama, setNama] = useState(akun.nama), [mulai, setMulai] = useState<Mulai>("daftar"), [palang, setPalang] = useState(false);
   return (
     <div className="gerbang">
-      <div className="kiri">
+      <div className="kiri malam">
+        <Adegan id="barak" kosong bara />
         <h1>Tubuhmu adalah petualangannya</h1>
         <p>Setiap latihan adalah quest. Kumpulkan XP, kalahkan monster mingguan, dan tukar emas dengan hadiah pilihanmu. Berkemah untuk istirahat juga dihitung.</p>
-        <PetaQuest langkah={7} selesai={4} pahlawan={hero} tujuan="naga" warna="#e0523f" label="Ilustrasi peta perjalanan menuju naga" />
+        <PetaQuest langkah={7} selesai={4} pahlawan={hero} tujuan="naga" label="Ilustrasi peta perjalanan menuju naga" />
       </div>
       <div className="kanan">
         <form onSubmit={(e) => {

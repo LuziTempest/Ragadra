@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LATIHAN, JENIS, TETAP, JADWAL_AWAL } from "../lib/program";
+import { existsSync } from "node:fs";
+import { ADEGAN, BANGUNAN, BENDA, PERAGA, TANAH, peraga, variasi } from "../lib/aset";
+import { bersihSettings } from "../lib/periksa";
 import * as e from "../lib/engine";
 import * as r from "../lib/rpg";
 import { atribut, pembagian, perHari, xpMingguan } from "../lib/dasbor";
@@ -187,11 +190,41 @@ test("minggu pertama yang mulai Jumat masih bisa dimenangkan", () => {
   assert.equal(b.maks, 60);
 });
 
-test("minggu ringan melawan Lendir, dan setiap siklus bertemu Naga", () => {
-  const m = Array.from({ length: 12 }, (_, i) => r.bosMinggu(S(), {}, e.addDays("2026-12-28", i * 7), "2026-12-28").monster.id);
-  assert.equal(m[5], "lendir"); assert.equal(m[11], "lendir");
-  assert.equal(m[4], "naga"); assert.equal(m[10], "naga");
-  assert.equal(new Set(m.slice(0, 6)).size, 6);
+test("minggu ringan melawan Lendir, monster lain bergiliran sampai semuanya muncul", () => {
+  const s = S(), t = "2027-12-31", ids = Array.from({ length: 24 }, (_, w) => r.bosMinggu(s, {}, e.addDays("2026-12-28", w * 7), t).monster.id);
+  // Lima minggu pertama sama seperti versi sebelumnya, jadi riwayat lama tidak berubah.
+  assert.deepEqual(ids.slice(0, 6), ["goblin", "kerangka", "golem", "mimik", "naga", "lendir"]);
+  for (let w = 5; w < 24; w += 6) assert.equal(ids[w], "lendir");
+  assert.equal(new Set(ids.slice(0, 13)).size, r.MONSTER.length);
+  assert.equal(r.bosMinggu(s, {}, e.addDays("2026-12-28", 13 * 7), t).peringkat, 2);
+});
+
+test("semua gambar yang dirujuk kode benar-benar ada", () => {
+  const perlu = [
+    ...Object.keys(TANAH.pahlawan).flatMap((p) => ["avatar", "diam", "serang", "pose-diam", "pose-serang", "pose-menang", "pose-istirahat"].map((a) => `pahlawan/${p}/${a}.webp`)),
+    ...Object.keys(TANAH.monster).flatMap((p) => ["avatar", "diam", "serang", "kena", "kalah", "pose-diam", "pose-serang", "pose-kalah"].map((a) => `monster/${p}/${a}.webp`)),
+    ...Object.keys(PERAGA).flatMap((p) => [`latihan/${p}.webp`, `latihan/pose-${p}.webp`, `ikon/latihan-${p}.svg`]),
+    ...Object.keys(BENDA).flatMap((b) => [`benda/${b}.webp`, `ikon/${b}.svg`]), ...[...Object.keys(TANAH.pahlawan), ...Object.keys(TANAH.monster)].map((x) => `ikon/${x}.svg`),
+    ...Object.keys(ADEGAN).flatMap((a) => [`adegan/${a}.webp`, ...[0, 1, 2, 3, 4].map((i) => `adegan/${a}-${i}.webp`)]), "adegan/peta-quest.webp",
+    ...Object.keys(BANGUNAN).map((b) => `bangunan/${b}.webp`), ...r.petualang(S(), {}, "2026-12-28").lencana.flatMap((l) => [`lencana/${l.ikon}.webp`, `lencana/${l.ikon}-terkunci.webp`]),
+    ...["emas", "perak", "perunggu"].map((c) => `bingkai/cincin-${c}.svg`), "bingkai/sudut.svg", "bingkai/sudut-bawah.svg", "bingkai/pemisah.svg",
+  ];
+  assert.deepEqual(perlu.filter((f) => !existsSync(`public/aset/${f}`)), []);
+  assert.deepEqual(r.MONSTER.map((m) => m.id).sort(), Object.keys(TANAH.monster).sort());
+  assert.deepEqual(Object.keys(r.PAHLAWAN).sort(), Object.keys(TANAH.pahlawan).sort());
+});
+
+test("setiap latihan bawaan punya peraga, dan variasi diberi keterangan", () => {
+  const ids = [...Object.keys(LATIHAN), ...Object.keys(TETAP).filter((i) => !i.startsWith("h_"))];
+  assert.deepEqual(new Set(ids.map((i) => peraga(i))), new Set(Object.keys(PERAGA)));
+  assert.equal(peraga("c_1", "Push-up lebar"), "push-up"); assert.equal(peraga("c_1", "Handstand"), null); assert.equal(peraga("h_tidur"), null);
+  assert.equal(variasi("push-up", "Push-up"), false); assert.equal(variasi("push-up", "Diamond push-up"), true); assert.equal(variasi("push-up", "Push-up lutut"), true);
+  assert.equal(variasi("superman", "Bird dog"), true); assert.equal(variasi("jogging", "Jogging 5,2 km"), false); assert.equal(variasi("plank", "Plank"), false);
+});
+
+test("delapan pahlawan lolos pemeriksaan, yang tidak dikenal kembali ke ksatria", () => {
+  for (const p of Object.keys(TANAH.pahlawan)) assert.equal(bersihSettings({ ...S(), pahlawan: p })?.pahlawan, p);
+  assert.equal(bersihSettings({ ...S(), pahlawan: "toString" })?.pahlawan, "ksatria");
 });
 
 test("level naik sesuai kurva dan penukaran mengurangi emas", () => {

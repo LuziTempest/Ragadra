@@ -32,7 +32,7 @@ export default function Lembar() {
 
   return (
     <>
-      <Spanduk adegan="jurnal">
+      <Spanduk adegan="menara">
         <div>
           <h1>Jurnal mingguan</h1>
           <p className="muted">Minggu ke-{mingguKe(s, awal)}{mingguRingan(s, awal) ? " (minggu ringan)" : ""}, {tanggal(awal)} sampai {tanggal(addDays(awal, 6))}. <span className="num">{beres} dari {semua}</span> tercentang.</p>

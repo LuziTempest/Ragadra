@@ -1,3 +1,5 @@
+import type { IdPahlawan } from "./aset";
+
 export type Jenis = "rumahan" | "kalistenik" | "jogging" | "boxing" | "pemulihan" | "istirahat";
 export type Rasa = "ringan" | "pas" | "berat";
 export type Mulai = "pelan" | "daftar" | "terbiasa";
@@ -61,7 +63,7 @@ export interface Settings {
   /** Isi daftar buatan sendiri. Tidak ada = pakai bawaan. */
   susunan: Partial<Record<Kelompok, string[]>>;
   khusus: Record<string, Khusus>;
-  pahlawan: "ksatria" | "penyihir" | "pemanah" | "barbar";
+  pahlawan: IdPahlawan;
   /** Hadiah buatan sendiri dan riwayat penukarannya. */
   hadiah: { id: string; nama: string; harga: number }[];
   tebus: { nama: string; harga: number; date: string }[];

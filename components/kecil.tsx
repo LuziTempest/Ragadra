@@ -3,16 +3,12 @@ import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-/** Kotak centang quest. */
-export function Bulat({ on, rumput }: { on: boolean; rumput?: boolean }) {
-  const w = rumput ? "var(--ungu)" : "var(--emas)";
+/** Kotak centang quest: segel lilin dicap ke atas kotaknya. */
+export function Bulat({ on }: { on: boolean }) {
   return (
-    <svg className="bulat" viewBox="0 0 28 28" aria-hidden="true">
-      <rect x="1.5" y="1.5" width="25" height="25" rx="2" fill="var(--surface)" stroke={on ? w : "var(--ink2)"} strokeWidth="2" />
-      <motion.rect x="1.5" y="1.5" width="25" height="25" rx="2" fill={w} initial={false} animate={{ scale: on ? 1 : 0 }} transition={{ type: "spring", stiffness: 420, damping: 26 }} />
-      <motion.path d="M7.5 14.5l4.4 4.4 8.6-9.4" fill="none" stroke={rumput ? "var(--bg)" : "var(--on-emas)"} strokeWidth="3.2" strokeLinecap="square"
-        initial={false} animate={{ pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }} transition={{ duration: 0.22, delay: on ? 0.08 : 0 }} />
-    </svg>
+    <span className="bulat" aria-hidden="true">
+      <AnimatePresence initial={false}>{on && <motion.i initial={{ scale: 1.9, rotate: -24, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: "spring", stiffness: 520, damping: 24 }} />}</AnimatePresence>
+    </span>
   );
 }
 

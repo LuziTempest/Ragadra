@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Bagian, Pemisah, Spanduk } from "@/components/bagian";
 import { Dialog } from "@/components/kecil";
 import { Angka } from "@/components/penyunting";
-import { Bilah, KartuBos, Koin } from "@/components/petualang";
-import { Rpg } from "@/components/ikon";
+import { Avatar, Bilah, FotoMonster, KartuBos, Koin } from "@/components/petualang";
+import { Ikon } from "@/components/ikon";
 import { tanggal } from "@/lib/engine";
 import { EMAS, MONSTER, XP } from "@/lib/rpg";
 import { useApp } from "@/lib/store";
@@ -18,10 +18,10 @@ export default function Hadiah() {
   const punya = rpg.lencana.filter((l) => l.kini >= l.target).length;
   return (
     <>
-      <Spanduk adegan="hadiah">
+      <Spanduk adegan="arena">
         <h1>Balai Petualang</h1>
         <div className="profil">
-        <span className="lingkar"><Rpg n={s.pahlawan} size="66%" /></span>
+        <Avatar id={s.pahlawan} level={rpg.level} size={120} />
         <div style={{ display: "grid", gap: 8 }}>
           <h2>Level {rpg.level}, {rpg.gelar}</h2>
           <Bilah nilai={rpg.sisa / rpg.perlu} label="XP menuju level berikutnya" />
@@ -33,12 +33,12 @@ export default function Hadiah() {
 
       <div className="grafik">
       <div className="tumpuk">
-        <Bagian judul="Toko hadiah" ikon="toko" ket="Isi dan harganya kamu yang tentukan." aksi={<button className="btn" onClick={() => setSunting({ id: "", nama: "", harga: 150 })}><Plus size={17} aria-hidden />Tambah</button>}>
+        <Bagian judul="Toko hadiah" ikon="peti-terbuka" ket="Isi dan harganya kamu yang tentukan." aksi={<button className="btn" onClick={() => setSunting({ id: "", nama: "", harga: 150 })}><Plus size={17} aria-hidden />Tambah</button>}>
           {s.hadiah.length ? (
             <ul className="toko">
               {s.hadiah.map((h) => (
                 <li key={h.id}>
-                  <span className="bingkai"><Rpg n={h.harga <= rpg.emas ? "peti" : "petiKunci"} size={26} /></span>
+                  <span className="bingkai"><Ikon n={h.harga <= rpg.emas ? "peti-terbuka" : "peti-harta"} size={26} /></span>
                   <span><b>{h.nama}</b><Koin n={h.harga} /><Bilah nilai={rpg.emas / h.harga} label={`Tabungan untuk ${h.nama}`} /></span>
                   <button className="ikon" onClick={() => setSunting(h)} aria-label={`Ubah ${h.nama}`}><Pencil size={19} aria-hidden /></button>
                   <button className="btn utama tukar" disabled={h.harga > rpg.emas} onClick={() => setTukar(h)}>{h.harga > rpg.emas ? `Kurang ${(h.harga - rpg.emas).toLocaleString("id-ID")}` : "Tukar"}</button>
@@ -52,7 +52,35 @@ export default function Hadiah() {
             </details>
           )}
         </Bagian>
-        <Bagian judul="Cara mendapat hadiah" ikon="gulungan" nada="hijau">
+      </div>
+      <div className="tumpuk">
+        <Bagian judul="Monster minggu ini" ikon="pedang-silang" nada="merah" className="duel"><KartuBos bos={rpg.bos} adegan="arena" /></Bagian>
+      </div>
+
+        <Pemisah />
+        <Bagian lebar judul="Kitab monster" ikon="kitab" nada="merah" ket={`${new Set(rpg.menang.map((b) => b.monster.id)).size} dari ${MONSTER.length} jenis sudah dikalahkan.`}>
+          <ul className="lencana">
+            {MONSTER.map((m) => {
+              const kali = rpg.menang.filter((b) => b.monster.id === m.id).length;
+              return <li key={m.id} className={kali ? "" : "kunci"}><FotoMonster id={m.id} size={92} /><b>{m.nama}</b><small>{kali ? `Dikalahkan ${kali} kali` : "Belum dikalahkan"}</small></li>;
+            })}
+          </ul>
+        </Bagian>
+        <Bagian lebar judul="Lencana" ikon="piala" nada="ungu" ket={`${punya} dari ${rpg.lencana.length} terkumpul.`}>
+          <ul className="lencana">
+            {rpg.lencana.map((l) => {
+              const dapat = l.kini >= l.target;
+              return (
+                <li key={l.id} className={dapat ? "" : "kunci"}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="medali" src={`/aset/lencana/${l.ikon}${dapat ? "" : "-terkunci"}.webp`} alt="" loading="lazy" /><b>{l.nama}</b><small>{l.ket}</small>
+                  {dapat ? <small>Didapat</small> : <><Bilah nilai={l.kini / l.target} label={l.nama} /><small className="num">{l.kini} dari {l.target}</small></>}
+                </li>
+              );
+            })}
+          </ul>
+        </Bagian>
+        <Bagian lebar judul="Cara mendapat hadiah" ikon="gulungan" nada="hijau">
           <table className="aturan">
             <thead><tr><th scope="col">Yang kamu lakukan</th><th scope="col">XP</th><th scope="col">Emas</th></tr></thead>
             <tbody>
@@ -66,40 +94,13 @@ export default function Hadiah() {
             </tbody>
           </table>
         </Bagian>
-      </div>
-      <div className="tumpuk">
-        <Bagian judul="Monster minggu ini" ikon="pedang" nada="merah"><KartuBos bos={rpg.bos} /></Bagian>
-        <Bagian judul="Kitab monster" ikon="mantra" nada="merah" ket={`${new Set(rpg.menang.map((b) => b.monster.id)).size} dari ${MONSTER.length} jenis sudah dikalahkan.`}>
-          <ul className="lencana enam">
-            {MONSTER.map((m) => {
-              const kali = rpg.menang.filter((b) => b.monster.id === m.id).length;
-              return <li key={m.id} className={kali ? "" : "kunci"}><span className="lingkar" style={kali ? { color: m.warna } : undefined}><Rpg n={m.id} size="66%" /></span><b>{m.nama}</b><small>{kali ? `Dikalahkan ${kali} kali` : "Belum dikalahkan"}</small></li>;
-            })}
-          </ul>
-        </Bagian>
-      </div>
-
-        <Pemisah />
-        <Bagian lebar judul="Lencana" ikon="piala" nada="ungu" ket={`${punya} dari ${rpg.lencana.length} terkumpul.`}>
-          <ul className="lencana">
-            {rpg.lencana.map((l) => {
-              const dapat = l.kini >= l.target;
-              return (
-                <li key={l.id} className={dapat ? "" : "kunci"}>
-                  <span className="lingkar"><Rpg n={l.ikon} size="58%" /></span><b>{l.nama}</b><small>{l.ket}</small>
-                  {dapat ? <small>Didapat</small> : <><Bilah nilai={l.kini / l.target} label={l.nama} /><small className="num">{l.kini} dari {l.target}</small></>}
-                </li>
-              );
-            })}
-          </ul>
-        </Bagian>
 
       </div>
 
       {sunting && <Sunting h={sunting} tutup={() => setSunting(null)} />}
       {tukar && (
         <Dialog judul="Tukar hadiah" tutup={() => setTukar(null)}>
-          <div className="menang"><span className="lingkar"><Rpg n="peti" size="66%" /></span><p>{tukar.nama} seharga {tukar.harga} emas. Sisa emasmu nanti {rpg.emas - tukar.harga}.</p></div>
+          <div className="menang"><Ikon n="peti-terbuka" size={140} /><p>{tukar.nama} seharga {tukar.harga} emas. Sisa emasmu nanti {rpg.emas - tukar.harga}.</p></div>
           <button className="btn utama" onClick={() => { aksi.atur({ tebus: [...s.tebus, { nama: tukar.nama, harga: tukar.harga, date: today }] }); setTukar(null); }}>Tukar sekarang</button>
         </Dialog>
       )}

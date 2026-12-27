@@ -1,3 +1,4 @@
+import { TANAH } from "./aset";
 import { JENIS } from "./program";
 import { HADIAH_AWAL } from "./rpg";
 import type { Item, Jenis, Kelompok, Khusus, Log, Rasa, Settings } from "./types";
@@ -49,7 +50,7 @@ export function bersihSettings(v: unknown): Settings | null {
     susunan: Object.fromEntries(Object.entries(obj(o.susunan)).filter(([k, d]) => (isJenis(k) || k === "kebiasaan") && Array.isArray(d))
       .map(([k, d]) => [k, [...new Set((d as unknown[]).filter((i): i is string => typeof i === "string" && ID.test(i)))].slice(0, 25)])) as Partial<Record<Kelompok, string[]>>,
     khusus: Object.fromEntries(Object.entries(obj(o.khusus)).filter(([k]) => ID.test(k)).slice(0, 100).map(([k, x]) => [k, bersihKhusus(x)]).filter(([, x]) => x)) as Record<string, Khusus>,
-    pahlawan: ["ksatria", "penyihir", "pemanah", "barbar"].includes(o.pahlawan as string) ? (o.pahlawan as Settings["pahlawan"]) : "ksatria",
+    pahlawan: typeof o.pahlawan === "string" && Object.hasOwn(TANAH.pahlawan, o.pahlawan) ? (o.pahlawan as Settings["pahlawan"]) : "ksatria",
     hadiah: Array.isArray(o.hadiah)
       ? o.hadiah.slice(0, 40).map(obj).filter((h) => ID.test(String(h.id)) && str(h.nama, 60).trim()).map((h) => ({ id: String(h.id), nama: str(h.nama, 60), harga: Math.round(angka(h.harga, 1, 100000, 100)) }))
       : HADIAH_AWAL,

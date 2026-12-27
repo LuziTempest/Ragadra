@@ -1,15 +1,20 @@
-/** Ikon bertema RPG dari public/ikon.svg (game-icons.net, CC BY 3.0). */
-export type NamaIkon =
-  | "ksatria" | "penyihir" | "pemanah" | "barbar" | "pencuri" | "goblin" | "kerangka"
-  | "golem" | "mimik" | "naga" | "lendir" | "koin" | "peti" | "petiKunci" | "kastil"
-  | "tenda" | "peta" | "pedang" | "perisai" | "gulungan" | "piala" | "ramuan"
-  | "gembok" | "mantra" | "permata" | "bulan" | "apiUnggun" | "gunung" | "pinus"
-  | "mahkota" | "sepatu" | "tinju" | "pena" | "kompas" | "roda" | "bintang"
-  | "otot" | "lompat" | "meditasi" | "buah" | "air" | "tidur" | "panah"
-  | "api" | "bot" | "beban" | "tulang" | "kaki" | "perut" | "toko"
-  | "tengkorak" | "gantung"
-  | "wyvern" | "nagaDuri" | "nagaLaut" | "nagaPerisai" | "benteng" | "kuda" | "gargoyle";
+"use client";
+import type { CSSProperties } from "react";
+import { BENDA, TANAH, type NamaIkon } from "@/lib/aset";
+import { useTampilan } from "@/lib/tampilan";
 
-export function Rpg({ n, size = 24, className, style }: { n: NamaIkon; size?: number | string; className?: string; style?: React.CSSProperties }) {
-  return <svg width={size} height={size} viewBox="0 0 512 512" className={className} style={style} aria-hidden="true" focusable="false"><use href={`/ikon.svg#${n}`} /></svg>;
+export type { NamaIkon };
+
+const gambar = (n: string) =>
+  n in BENDA ? `/aset/benda/${n}.webp`
+  : n in TANAH.pahlawan ? `/aset/pahlawan/${n}/avatar.webp`
+  : n in TANAH.monster ? `/aset/monster/${n}/avatar.webp`
+  : `/aset/latihan/pose-${n.replace("latihan-", "")}.webp`;
+
+/** Satu elemen kecil. Berwarna atau satu warna mengikuti pilihan di Atur; `polos` selalu satu warna. */
+export function Ikon({ n, size = 24, polos, className = "", style }: { n: NamaIkon; size?: number | string; polos?: boolean; className?: string; style?: CSSProperties }) {
+  const { ikon } = useTampilan();
+  if (polos || ikon === "satu") return <span aria-hidden className={`ikon-polos ${className}`} style={{ width: size, height: size, "--src": `url(/aset/ikon/${n}.svg)`, ...style } as CSSProperties} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={gambar(n)} alt="" width={typeof size === "number" ? size : undefined} height={typeof size === "number" ? size : undefined} className={`ikon-warna ${className}`} style={{ width: size, height: size, ...style }} loading="lazy" decoding="async" draggable={false} />;
 }

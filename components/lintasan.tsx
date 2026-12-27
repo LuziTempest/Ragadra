@@ -1,19 +1,33 @@
 "use client";
 import { animate, useReducedMotionConfig } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Rpg, type NamaIkon } from "./ikon";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Adegan, Tokoh } from "./gerak";
+import type { IdMonster, IdPahlawan } from "@/lib/aset";
 
-const JALUR = "M52 214 C 120 236, 150 176, 104 142 S 96 78, 176 96 S 204 196, 268 190 S 338 128, 306 100 S 322 52, 352 56";
-const POHON = [[24, 150, 30], [150, 214, 28], [172, 40, 26], [224, 128, 26], [376, 190, 32], [336, 212, 26], [20, 60, 26], [148, 132, 22]];
-const GUNUNG = [[258, 2, 58], [220, 14, 40]];
+const JALUR = "M92 330C170 356 246 330 232 262C220 208 118 214 142 146C164 92 296 104 318 166C338 226 330 296 402 300C478 302 492 214 470 172C452 130 508 92 566 96";
 
-/** Peta perjalanan: tenda di kiri bawah, monster minggu ini di kanan atas, satu titik untuk setiap baris quest. */
-export function PetaQuest({ langkah, selesai, pahlawan, tujuan, warna, istirahat, children, label }: {
-  langkah: number; selesai: number; pahlawan: NamaIkon; tujuan: NamaIkon; warna: string; istirahat?: boolean; children?: React.ReactNode; label: string;
+/** Peta perjalanan: tenda di kiri bawah, gua monster di kanan atas, satu titik untuk setiap baris quest. */
+export function PetaQuest({ langkah, selesai, pahlawan, tujuan, istirahat, children, label }: {
+  langkah: number; selesai: number; pahlawan: IdPahlawan; tujuan: IdMonster; istirahat?: boolean; children?: React.ReactNode; label: string;
 }) {
+  if (istirahat) return (
+    <div className="peta-quest kemah malam" role="img" aria-label={label}>
+      <Adegan id="api-unggun" kosong bara />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="tenda" src="/aset/benda/tenda.webp" alt="" />
+      <Tokoh jenis="pahlawan" id={pahlawan} aksi="istirahat" balik />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="unggun" src="/aset/benda/api-unggun.webp" alt="" />
+      {children && <div className="papan">{children}</div>}
+    </div>
+  );
+  return <Peta {...{ langkah, selesai, pahlawan, tujuan, children, label }} />;
+}
+
+function Peta({ langkah, selesai, pahlawan, tujuan, children, label }: { langkah: number; selesai: number; pahlawan: IdPahlawan; tujuan: IdMonster; children?: React.ReactNode; label: string }) {
   const path = useRef<SVGPathElement>(null), jejak = useRef<SVGPathElement>(null), hero = useRef<SVGGElement>(null), kini = useRef(0);
   const [titik, setTitik] = useState<{ x: number; y: number }[]>([]);
-  const diam = useReducedMotionConfig();
+  const diam = useReducedMotionConfig(), u = useId();
   const target = langkah ? selesai / langkah : 0;
 
   useLayoutEffect(() => {
@@ -26,7 +40,7 @@ export function PetaQuest({ langkah, selesai, pahlawan, tujuan, warna, istirahat
       kini.current = v;
       const n = Math.max(0, Math.min(1, v)), q = p.getPointAtLength(n * L);
       if (jejak.current) { jejak.current.style.strokeDasharray = `${n * L} ${L}`; jejak.current.style.opacity = n < 0.004 ? "0" : "1"; }
-      hero.current?.setAttribute("transform", `translate(${q.x} ${q.y - 14 - Math.abs(Math.sin(v * langkah * Math.PI)) * 9})`);
+      hero.current?.setAttribute("transform", `translate(${q.x} ${q.y - 22 - Math.abs(Math.sin(v * langkah * Math.PI)) * 14})`);
     };
     if (diam) { gambar(target); return; }
     const a = animate(kini.current, target, { duration: 0.75, ease: [0.4, 0, 0.2, 1], onUpdate: gambar });
@@ -34,40 +48,23 @@ export function PetaQuest({ langkah, selesai, pahlawan, tujuan, warna, istirahat
   }, [target, langkah, diam]);
 
   return (
-    <div className="peta-quest">
-      <svg className="dunia" viewBox="0 0 400 256" role="img" aria-label={label}>
-        <path d="M0 176 Q70 150 140 186 T300 170 T400 186 V256 H0Z" fill="var(--tanah2)" />
-        <path d="M400 116 Q350 134 330 160 T262 256" fill="none" stroke="#4f7f9c" strokeWidth="13" opacity=".5" />
-        <g color="var(--batu)">{GUNUNG.map(([x, y, w]) => <svg key={x} x={x} y={y} width={w} height={w}><Rpg n="gunung" size={w} /></svg>)}</g>
-        <g color="var(--pohon)">{POHON.map(([x, y, w]) => <svg key={`${x}${y}`} x={x - w / 2} y={y - w} width={w} height={w}><Rpg n="pinus" size={w} /></svg>)}</g>
-        <path ref={path} d={JALUR} fill="none" stroke="var(--bg)" strokeOpacity=".55" strokeWidth="9" strokeLinecap="round" />
-        <path d={JALUR} fill="none" stroke="var(--ink2)" strokeWidth="2.5" strokeDasharray="1 8" strokeLinecap="round" />
-        {!istirahat && <path ref={jejak} d={JALUR} fill="none" stroke="var(--cahaya)" strokeWidth="5" strokeLinecap="round" style={{ opacity: 0 }} />}
-        <svg x="12" y="196" width="46" height="46" color="var(--ink)"><Rpg n="tenda" size={46} /></svg>
-        {!istirahat && titik.map((t, i) => (
-          <rect key={i} x={t.x - 6} y={t.y - 6} width="12" height="12" transform={`rotate(45 ${t.x} ${t.y})`} fill={i < selesai ? "var(--cahaya)" : "var(--surface)"} stroke="var(--emas-tua)" strokeWidth="2" style={{ transition: "fill .4s .3s" }} />
+    <div className="peta-quest malam">
+      <svg className="dunia" viewBox="0 0 680 420" role="img" aria-label={label}>
+        <defs><clipPath id={`${u}a`}><circle r="30" /></clipPath><clipPath id={`${u}b`}><circle r="40" /></clipPath></defs>
+        <image href="/aset/adegan/peta-quest.webp" width="680" height="420" />
+        <path ref={path} d={JALUR} fill="none" />
+        <path ref={jejak} d={JALUR} fill="none" stroke="var(--cahaya)" strokeWidth="7" strokeLinecap="round" style={{ opacity: 0 }} />
+        {titik.map((t, i) => (
+          <rect key={i} x={t.x - 9} y={t.y - 9} width="18" height="18" transform={`rotate(45 ${t.x} ${t.y})`} fill={i < selesai ? "var(--cahaya)" : "#2a1811"} stroke="var(--emas-tua)" strokeWidth="3" style={{ transition: "fill .4s .3s" }} />
         ))}
-        <g className={target === 1 && !istirahat ? "tumbang" : ""} style={{ transition: "opacity .5s .5s" }}>
-          <circle cx="360" cy="46" r="31" fill="var(--bg)" stroke="var(--merah)" strokeWidth="2.5" />
-          <svg x="337" y="23" width="46" height="46" color={warna}><Rpg n={tujuan} size={46} /></svg>
+        <g transform="translate(610 84)" className={target === 1 ? "tumbang" : ""} style={{ transition: "opacity .5s .5s" }}>
+          <circle r="42" fill="#1b0f0b" stroke="#c8383a" strokeWidth="4" />
+          <image href={`/aset/monster/${tujuan}/avatar.webp`} x="-40" y="-40" width="80" height="80" clipPath={`url(#${u}b)`} />
         </g>
-        {istirahat ? (
-          <g key="kemah">
-            <rect width="400" height="256" fill="#140a1f" opacity=".6" />
-            <circle cx="200" cy="176" r="86" fill="#f2a53a" opacity=".16" />
-            <circle cx="200" cy="184" r="52" fill="#f2a53a" opacity=".2" />
-            {[[40, 90], [120, 50], [236, 60], [318, 100], [92, 24], [370, 120]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.8" fill="#f5e6d3" />)}
-            <svg x="262" y="18" width="44" height="44" color="#d9c4f5"><Rpg n="bulan" size={44} /></svg>
-            <svg x="158" y="140" width="84" height="84" color="#f2b14a"><g className="unggun"><Rpg n="apiUnggun" size={84} /></g></svg>
-            <svg x="88" y="166" width="54" height="54" color="#f5e6d3"><Rpg n={pahlawan} size={54} /></svg>
-            <svg x="262" y="164" width="60" height="60" color="#cdb89a"><Rpg n="tenda" size={60} /></svg>
-          </g>
-        ) : (
-          <g key="hero" ref={hero}>
-            <circle r="19" fill="var(--surface)" stroke="var(--cahaya)" strokeWidth="2.5" />
-            <svg x="-13" y="-13" width="26" height="26" color="var(--ink)"><Rpg n={pahlawan} size={26} /></svg>
-          </g>
-        )}
+        <g ref={hero} transform="translate(92 308)">
+          <path d="M-9 28L0 42L9 28Z" fill="var(--cahaya)" /><circle r="32" fill="#3a2015" stroke="var(--cahaya)" strokeWidth="4" />
+          <image href={`/aset/pahlawan/${pahlawan}/avatar.webp`} x="-30" y="-30" width="60" height="60" clipPath={`url(#${u}a)`} />
+        </g>
       </svg>
       {children && <div className="papan">{children}</div>}
     </div>
